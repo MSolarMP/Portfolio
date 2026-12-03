@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/modules/auth";
 import { cacheLife, cacheTag } from "next/cache";
 import { invalidate } from "@/lib/cache";
 import { tags } from "@/lib/cache-tags";
@@ -26,12 +27,14 @@ const RESOURCE = "Quest";
 // ── Reads ────────────────────────────────────────────────────
 
 /** Admin: every quest in display order. */
-export function listQuests() {
+export async function listQuests() {
+  await requireAdmin();
   return repo.findAll();
 }
 
 /** Admin: one quest for the editor, each section read back as clean rich text. Throws NotFoundError. */
 export async function getQuest(id: string) {
+  await requireAdmin();
   const row = await repo.findById(id);
   if (!row) throw new NotFoundError(RESOURCE);
   const sections = Object.fromEntries(QUEST_SECTIONS.map((s) => [s.key, readRichDoc(row[s.key])]));
@@ -106,7 +109,8 @@ export async function getPublishedQuest(slug: string) {
 export type QuestPublic = Awaited<ReturnType<typeof getPublishedQuest>>;
 
 /** Admin overview: how many quests, and how many are drafts. */
-export function countQuests() {
+export async function countQuests() {
+  await requireAdmin();
   return repo.counts();
 }
 

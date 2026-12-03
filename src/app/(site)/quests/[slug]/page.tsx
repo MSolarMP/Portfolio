@@ -23,7 +23,13 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/quests/[slug]">): Promise<Metadata> {
   const quest = await orNull(getPublishedQuest((await params).slug));
-  return quest ? { title: quest.title, description: quest.summary } : { title: "Quest not found" };
+  if (!quest) return { title: "Quest not found" };
+  return {
+    title: quest.title,
+    description: quest.summary,
+    alternates: { canonical: `/quests/${quest.slug}` },
+    openGraph: { type: "article", title: quest.title, description: quest.summary },
+  };
 }
 
 /** One case study: briefing → problem → constraints → approach → boss fight → outcome → loot. */

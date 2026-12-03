@@ -6,8 +6,10 @@ import { requireAdminApi } from "@/modules/auth";
 import {
   ConflictError,
   DuplicateError,
+  HumanCheckError,
   MissingReferenceError,
   NotFoundError,
+  RateLimitedError,
   UnavailableError,
   ValidationError,
 } from "@/lib/errors";
@@ -28,7 +30,9 @@ export type HandlerContext<P> = {
  * Wraps a route handler (the "controller") with what every endpoint needs:
  *
  * - a request id, returned as `X-Request-Id` and in error bodies;
- * - CSRF protection: unsafe methods must send an `Origin` matching this site;
+ * - CSRF protection: unsafe methods must send an `Origin` matching this site, except
+ *   cookie-less calls to `public` routes (e.g. curl or an app posting a contact message):
+ *   with no cookie there's no session a forged request could ride on;
  * - access: `admin` → 401/403 unless the Keeper is signed in; `public` → anyone,
  *   with `isAdmin` set if the Keeper happens to be signed in;
  * - errors: `ApiError` and domain errors become RFC 9457 problem+json; anything
@@ -42,7 +46,9 @@ export function route<P = Record<string, never>>(
     const requestId = crypto.randomUUID();
     let response: Response;
     try {
-      if (!SAFE_METHODS.has(req.method)) checkOrigin(req);
+      if (!SAFE_METHODS.has(req.method) && (access === "admin" || req.headers.get("cookie"))) {
+        checkOrigin(req);
+      }
       const isAdmin =
         access === "admin" ? (await requireAdminApi(req), true) : await isKeeperRequest(req);
       const params = (await routeCtx?.params) ?? ({} as P);
@@ -112,6 +118,14 @@ export function errorResponse(err: unknown, requestId: string): Response {
   }
   if (err instanceof ConflictError) {
     return problem(409, err.code, requestId, err.message, { errors: err.errors });
+  }
+  if (err instanceof RateLimitedError) {
+    return problem(429, "rate_limited", requestId, err.message, {
+      headers: { "Retry-After": String(err.retryAfterSeconds) },
+    });
+  }
+  if (err instanceof HumanCheckError) {
+    return problem(403, "bot_check_failed", requestId, err.message);
   }
   if (err instanceof UnavailableError) {
     return problem(503, "unavailable", requestId, err.message, {

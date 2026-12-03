@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  cvFileError,
+  readCv,
   readSettings,
   SETTING_DEFAULTS,
   settingsSchema,
@@ -13,6 +15,8 @@ function parse(entries: Record<string, string | boolean>) {
     roleType: "",
     githubUrl: "",
     linkedinUrl: "",
+    contactEmail: "",
+    phone: "",
     ...entries,
   });
 }
@@ -24,7 +28,20 @@ describe("settingsSchema", () => {
       roleType: "Full-time",
       githubUrl: null,
       linkedinUrl: null,
+      contactEmail: null,
+      phone: null,
     });
+  });
+
+  it.each([
+    ["contactEmail", "hello@mattcreates.co.za", true],
+    ["contactEmail", "not an email", false],
+    ["phone", "+27 82 123 4567", true],
+    ["phone", "082-123-4567", true],
+    ["phone", "call me", false],
+    ["phone", "<script>", false],
+  ])("checks %s %s", (key, value, ok) => {
+    expect(parse({ [key]: value }).success).toBe(ok);
   });
 
   it("refuses unknown settings and a non-boolean openToWork", () => {
@@ -85,5 +102,24 @@ describe("readSettings", () => {
 
   it("falls back to the default for a malformed value", () => {
     expect(readSettings([{ key: "openToWork", value: "yes" }]).openToWork).toBe(false);
+  });
+});
+
+describe("CV record", () => {
+  it("reads a stored record and refuses malformed ones", () => {
+    const cv = { path: "documents/x.pdf", name: "CV.pdf", size: 10, uploadedAt: "2026-12-03" };
+    expect(readCv(cv)).toEqual(cv);
+    expect(readCv(null)).toBeNull();
+    expect(readCv({ path: "" })).toBeNull();
+  });
+
+  it("only accepts a non-empty PDF under 4 MB", () => {
+    const pdf = (size: number, type = "application/pdf") =>
+      new File([new Uint8Array(size)], "cv.pdf", { type });
+    expect(cvFileError(pdf(100))).toBeNull();
+    expect(cvFileError(pdf(0))).toMatch(/Choose/);
+    expect(cvFileError(pdf(100, "text/html"))).toMatch(/PDF/);
+    expect(cvFileError(pdf(5 * 1024 * 1024))).toMatch(/4 MB/);
+    expect(cvFileError("nope")).toMatch(/Choose/);
   });
 });

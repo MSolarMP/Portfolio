@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/modules/auth";
 import { cacheLife, cacheTag } from "next/cache";
 import { invalidate } from "@/lib/cache";
 import { tags } from "@/lib/cache-tags";
@@ -15,7 +16,8 @@ import * as repo from "./content.repository";
 const RESOURCE = "Copy block";
 
 /** Admin: every block, ordered for the editor. Uncached — the Keeper always sees the latest. */
-export function listContentBlocks() {
+export async function listContentBlocks() {
+  await requireAdmin();
   return repo.findAll();
 }
 

@@ -97,3 +97,10 @@ export const optionalId = z
   .max(100)
   .nullable()
   .transform((v) => v || null);
+
+/**
+ * A record id or key passed straight to a server action (not inside a form). Action
+ * arguments come from the browser like any form field, so they're checked too: a
+ * non-string such as `{ not: "" }` must never reach a Prisma `where`.
+ */
+export const idArg = z.string().min(1).max(100);

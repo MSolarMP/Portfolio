@@ -16,6 +16,17 @@ export type ProcessedImage = {
   variants: { format: VariantFormat; width: number; data: Buffer }[];
 };
 
+/**
+ * Size limits. A small, highly compressed file can still decode to gigabytes of pixels
+ * (a "decompression bomb"), so sharp is told to refuse anything over MAX_PIXELS before
+ * decoding, and either side over MAX_SIDE is refused too. 50 MP covers any phone photo.
+ */
+export const MAX_PIXELS = 50_000_000;
+export const MAX_SIDE = 10_000;
+
+/** The image is a valid file but too big to process safely. */
+export class ImageTooLargeError extends Error {}
+
 const INPUT_FORMATS = { jpeg: "jpeg", png: "png", webp: "webp", heif: "avif" } as const;
 
 /** The widths to make for an image `width` pixels wide: the standard ones below it, plus its own size up to 1920. */
@@ -30,7 +41,7 @@ export function variantWidths(width: number): number[] {
  * converted to sRGB) unless asked to keep it, so nothing private reaches the public bucket.
  */
 export async function processImage(input: Buffer): Promise<ProcessedImage> {
-  const meta = await sharp(input).metadata();
+  const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata();
   const format = INPUT_FORMATS[meta.format as keyof typeof INPUT_FORMATS];
   if (!format) throw new Error(`Unsupported image format: ${meta.format ?? "unknown"}`);
 
@@ -38,11 +49,17 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
   const width = meta.autoOrient?.width ?? meta.width;
   const height = meta.autoOrient?.height ?? meta.height;
   if (!width || !height) throw new Error("Couldn't read the image size.");
+  if (width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS) {
+    throw new ImageTooLargeError(`Image is ${width}×${height}px.`);
+  }
 
-  const base = sharp(input).rotate();
+  const base = sharp(input, { limitInputPixels: MAX_PIXELS }).rotate();
 
-  const variants = await Promise.all(
-    variantWidths(width).flatMap((w) =>
+  // One width at a time (both formats together): each pipeline decodes the full image,
+  // so running all six at once would hold six decoded copies in memory.
+  const variants: ProcessedImage["variants"] = [];
+  for (const w of variantWidths(width)) {
+    const pair = await Promise.all(
       VARIANT_FORMATS.map(async (f) => {
         const resized = base.clone().resize({ width: w, withoutEnlargement: true });
         const data = await (
@@ -50,8 +67,9 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
         ).toBuffer();
         return { format: f, width: w, data };
       }),
-    ),
-  );
+    );
+    variants.push(...pair);
+  }
 
   const blur = await base.clone().resize({ width: 16 }).webp({ quality: 40 }).toBuffer();
 

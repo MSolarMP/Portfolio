@@ -5,13 +5,22 @@ import { useEditorForm } from "@/components/admin/use-editor-form";
 import { SaveBar } from "@/components/admin/save-bar";
 import { saveSettingsAction } from "@/modules/settings/settings.actions";
 
-type Values = { openToWork: boolean; roleType: string; githubUrl: string; linkedinUrl: string };
+type Values = {
+  openToWork: boolean;
+  roleType: string;
+  githubUrl: string;
+  linkedinUrl: string;
+  contactEmail: string;
+  phone: string;
+};
 
 const trim = (v: Values): Values => ({
   ...v,
   roleType: v.roleType.trim(),
   githubUrl: v.githubUrl.trim(),
   linkedinUrl: v.linkedinUrl.trim(),
+  contactEmail: v.contactEmail.trim(),
+  phone: v.phone.trim(),
 });
 
 const card = "bg-vellum border-rule flex flex-col gap-4 rounded border px-4 py-5 sm:px-5";
@@ -82,6 +91,46 @@ export function SettingsForm({ initial }: { initial: Values }) {
               placeholder="https://www.linkedin.com/in/…"
               value={values.linkedinUrl}
               onChange={(e) => set("linkedinUrl", e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </FormField>
+      </section>
+
+      <section className={card}>
+        <h2 className="label-caps">Contact</h2>
+        <FormField
+          label="Contact email"
+          error={errors.contactEmail}
+          hint="Shown on the Contact page. Leave empty to hide."
+        >
+          {(field) => (
+            <input
+              {...field}
+              name="contactEmail"
+              type="email"
+              autoComplete="off"
+              placeholder="hello@mattcreates.co.za"
+              value={values.contactEmail}
+              onChange={(e) => set("contactEmail", e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Phone number (private)"
+          error={errors.phone}
+          hint="Never in the page. A visitor sees it only after passing the bot check on the Contact page. Leave empty to hide the option."
+        >
+          {(field) => (
+            <input
+              {...field}
+              name="phone"
+              type="tel"
+              autoComplete="off"
+              placeholder="+27 82 123 4567"
+              value={values.phone}
+              onChange={(e) => set("phone", e.target.value)}
               className={fieldClass}
             />
           )}

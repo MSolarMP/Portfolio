@@ -5,12 +5,15 @@
  * forgets `route("admin", …)` fails here.
  *
  * Endpoints that are meant to be public writes (e.g. the contact form) must be listed
- * in PUBLIC_WRITES, so opening one up is always a deliberate change.
+ * in PUBLIC_WRITES (Keeper-only ones in KEEPER_WRITES), so adding one is always a
+ * deliberate change. Draft listings (`?status=all`) are checked to be Keeper-only too.
  */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const PUBLIC_WRITES = new Set<string>([]);
+const PUBLIC_WRITES = new Set<string>(["POST messages"]);
+/** Keeper-only writes; each is proven to refuse everyone else by the per-route test below. */
+const KEEPER_WRITES = new Set<string>([]);
 const UNSAFE = ["POST", "PUT", "PATCH", "DELETE"] as const;
 const ORIGIN = "http://localhost:3000";
 
@@ -38,13 +41,13 @@ vi.mock("@/modules/auth/auth", () => ({
   adminEmails: new Set(["keeper@example.com"]),
 }));
 vi.mock("@/db", () => ({ db: dbProxy, jsonOrNull: record("jsonOrNull") }));
-vi.mock("@/server/media/storage", () => ({
+vi.mock("@/modules/media/media.storage", () => ({
   buckets: { originals: "originals", public: "media" },
   putObject: record("storage.putObject"),
   removeObjects: record("storage.removeObjects"),
   publicUrl: record("storage.publicUrl"),
 }));
-vi.mock("@/server/media/process", () => ({ processImage: record("processImage") }));
+vi.mock("@/modules/media/media.process", () => ({ processImage: record("processImage") }));
 vi.mock("@/lib/ratelimit", () => ({
   limits: {},
   allow: record("ratelimit.allow"),
@@ -82,18 +85,16 @@ describe("/api/v1 unsafe methods", () => {
     expect(Object.keys(routes).length).toBeGreaterThan(0);
   });
 
-  it("only exposes unsafe methods that are deliberately public or Keeper-only", async () => {
+  it("exposes no unsafe methods beyond the reviewed lists", async () => {
     // The REST API is read-only for now; admin writes go through server actions.
+    // A new POST/PUT/PATCH/DELETE must be added to KEEPER_WRITES or PUBLIC_WRITES on purpose.
+    const found: string[] = [];
     for (const [path, load] of Object.entries(routes)) {
       const mod = await load();
       const name = path.replace("/src/app/api/v1/", "").replace("/route.ts", "");
-      for (const method of UNSAFE) {
-        if (mod[method] && !PUBLIC_WRITES.has(`${method} ${name}`)) {
-          // Allowed only if it's Keeper-only, which the next test proves.
-          expect(typeof mod[method]).toBe("function");
-        }
-      }
+      for (const method of UNSAFE) if (mod[method]) found.push(`${method} ${name}`);
     }
+    expect(found.sort()).toEqual([...KEEPER_WRITES, ...PUBLIC_WRITES].sort());
   });
 
   for (const [path, load] of Object.entries(routes)) {
@@ -125,6 +126,29 @@ describe("/api/v1 unsafe methods", () => {
         expect(((await res.json()) as { code: string }).code).toBe("cross_origin");
         expect(touched).toEqual([]);
       }
+    });
+  }
+});
+
+describe("/api/v1 drafts", () => {
+  for (const name of ["side-quests", "quests"]) {
+    it(`GET ${name}?status=all is Keeper-only and touches nothing otherwise`, async () => {
+      const mod = await routes[`/src/app/api/v1/${name}/route.ts`]();
+      const GET = mod.GET as Handler;
+      const get = (cookie?: string) =>
+        GET(
+          new NextRequest(`${ORIGIN}/api/v1/${name}?status=all`, {
+            headers: cookie ? { cookie } : {},
+          }),
+          { params: Promise.resolve({}) },
+        );
+
+      session.current = null;
+      expect((await get()).status, "signed out").toBe(401);
+
+      session.current = { user: { email: "stranger@example.com" } };
+      expect((await get("better-auth.session_token=x")).status, "stranger").toBe(401);
+      expect(touched).toEqual([]);
     });
   }
 });

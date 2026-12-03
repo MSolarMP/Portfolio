@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { CommendationCard } from "@/components/site/commendation-card";
 import { Ornament } from "@/components/site/ornament";
 import { QuestCard } from "@/components/site/quest-card";
 import { SectionHeading } from "@/components/site/section-heading";
@@ -6,12 +8,15 @@ import { copyReader, initials } from "@/lib/copy";
 import { formatMonthRange } from "@/lib/format";
 import { SKILL_CATEGORIES } from "@/modules/skills/skills.schema";
 import { getChronicle, getExperience } from "@/modules/chronicle";
+import { listPublishedCommendations } from "@/modules/commendations";
 import { getPageCopy } from "@/modules/content";
 import { getFeaturedQuests } from "@/modules/quests";
 import { getPublicSettings } from "@/modules/settings";
 import { getSkills } from "@/modules/skills";
 
 type Copy = ReturnType<typeof copyReader>;
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const wrap = "mx-auto w-full max-w-300 px-4 sm:px-8";
 const textLink = "font-display inline-flex min-h-11 items-center font-bold tracking-wide";
@@ -28,6 +33,7 @@ export default async function Home() {
       </div>
       <AbilityScores t={t} />
       <FeaturedQuests t={t} />
+      <Commendations t={t} />
       <ChroniclePreview t={t} />
       <RavenCallout t={t} />
     </>
@@ -166,6 +172,29 @@ async function FeaturedQuests({ t }: { t: Copy }) {
           <QuestCard key={quest.slug} quest={quest} />
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Featured LinkedIn recommendations; the rest are on the Chronicle page. */
+async function Commendations({ t }: { t: Copy }) {
+  const featured = (await listPublishedCommendations()).filter((c) => c.featured);
+  if (featured.length === 0) return null;
+
+  return (
+    <section aria-labelledby="commendations" className={`${wrap} flex flex-col gap-9 pt-18 pb-12`}>
+      <SectionHeading
+        id="commendations"
+        eyebrow={t("home.commendations.eyebrow")}
+        title={t("home.commendations.title")}
+      />
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-7">
+        {featured.map((c) => (
+          <li key={c.id}>
+            <CommendationCard commendation={c} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

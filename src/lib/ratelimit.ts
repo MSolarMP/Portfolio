@@ -26,8 +26,16 @@ function make(prefix: string, limiter: ReturnType<typeof Ratelimit.slidingWindow
 export const limits = {
   /** Magic-link emails requested from one IP address. */
   signInIp: make("signin-ip", Ratelimit.slidingWindow(5, "10 m")),
-  /** Magic-link emails requested for one email address, from anywhere. */
-  signInEmail: make("signin-email", Ratelimit.slidingWindow(5, "10 m")),
+  /**
+   * Magic-link emails actually sent to one address, from anywhere. Checked just before
+   * sending and skipped silently when used up (never a visible 429), so a stranger who
+   * knows the Keeper's address can't lock them out of the sign-in form.
+   */
+  signInEmail: make("signin-email", Ratelimit.slidingWindow(10, "1 h")),
+  /** Contact-form messages ("ravens") from one IP address. */
+  raven: make("raven-ip", Ratelimit.slidingWindow(5, "1 h")),
+  /** Phone number reveals from one IP address. */
+  phone: make("phone-ip", Ratelimit.slidingWindow(5, "1 h")),
   /** Media uploads by the Keeper: a backstop against a stuck loop or a stolen session. */
   upload: make("upload", Ratelimit.slidingWindow(30, "1 h")),
 };
@@ -78,31 +86,16 @@ export function retryMessage(seconds: number) {
 }
 
 /**
- * For POST /api/auth/sign-in/magic-link: a 429 response if this IP or this email has
- * asked for too many links, or null to carry on. The message is shown on the sign-in form.
+ * For POST /api/auth/sign-in/magic-link: a 429 response if this IP has asked for too
+ * many links, or null to carry on. The message is shown on the sign-in form. Only the
+ * caller's own IP is counted here, so hitting it never affects anyone else.
  */
 export async function limitMagicLink(
   request: Request,
-  limiters: { ip: Limiter | null; email: Limiter | null } = {
-    ip: limits.signInIp,
-    email: limits.signInEmail,
-  },
+  limiter: Limiter | null = limits.signInIp,
 ): Promise<Response | null> {
-  const byIp = await allow(limiters.ip, clientIp(request.headers));
-  let blocked = byIp.ok ? null : byIp;
-
-  if (!blocked) {
-    const body = (await request
-      .clone()
-      .json()
-      .catch(() => null)) as { email?: unknown } | null;
-    if (typeof body?.email === "string" && body.email.trim()) {
-      const byEmail = await allow(limiters.email, body.email);
-      if (!byEmail.ok) blocked = byEmail;
-    }
-  }
-
-  if (!blocked) return null;
+  const blocked = await allow(limiter, clientIp(request.headers));
+  if (blocked.ok) return null;
   return Response.json(
     {
       code: "RATE_LIMITED",

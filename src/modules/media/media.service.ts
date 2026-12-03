@@ -1,9 +1,17 @@
 import "server-only";
+import { requireAdmin } from "@/modules/auth";
 import { randomUUID } from "node:crypto";
 import { invalidate } from "@/lib/cache";
 import { tags } from "@/lib/cache-tags";
 import { NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
-import { processImage, type ProcessedImage, type VariantFormat } from "./media.process";
+import {
+  ImageTooLargeError,
+  MAX_PIXELS,
+  MAX_SIDE,
+  processImage,
+  type ProcessedImage,
+  type VariantFormat,
+} from "./media.process";
 import * as repo from "./media.repository";
 import type { MediaDetails } from "./media.schema";
 import { buckets, publicUrl, putObject, removeObjects } from "./media.storage";
@@ -104,6 +112,7 @@ export function mediaExists(id: string) {
 
 /** The vault grid, newest first. */
 export async function listMedia() {
+  await requireAdmin();
   return (await repo.findAll()).map(({ variants, ...r }) => ({
     ...r,
     thumbUrl: variantUrl(readVariants(variants), "webp", 640),
@@ -112,6 +121,7 @@ export async function listMedia() {
 
 /** One image with its preview, every public file and where it's used. Throws NotFoundError. */
 export async function getMedia(id: string) {
+  await requireAdmin();
   const row = await repo.findByIdWithUsage(id);
   if (!row) throw new NotFoundError(RESOURCE);
   const variants = readVariants(row.variants);
@@ -130,6 +140,7 @@ export async function getMedia(id: string) {
 
 /** The choices for a media picker (cover, diagram), newest first. */
 export async function listMediaOptions() {
+  await requireAdmin();
   return (await repo.findReadyImages()).map(({ variants, ...r }) => ({
     ...r,
     thumbUrl: variantUrl(readVariants(variants), "webp", 640),
@@ -157,9 +168,12 @@ export async function uploadImage(
   let image: ProcessedImage;
   try {
     image = await processImage(file.bytes);
-  } catch {
+  } catch (err) {
     throw new ValidationError({
-      file: "That file couldn't be read as a JPEG, PNG, WebP or AVIF image.",
+      file:
+        err instanceof ImageTooLargeError
+          ? `That image is too large. Keep it under ${MAX_SIDE.toLocaleString("en")} px on each side and ${MAX_PIXELS / 1_000_000} megapixels.`
+          : "That file couldn't be read as a JPEG, PNG, WebP or AVIF image.",
     });
   }
 
@@ -230,4 +244,36 @@ export async function deleteMedia(id: string) {
   }
   await repo.remove(id);
   invalidateImages();
+}
+
+// ── Documents (the CV PDF) ───────────────────────────────────
+
+/**
+ * Stores a public document in the public bucket under a fresh path (never reused, so it
+ * can be cached for a year) and returns that path. Throws UnavailableError on failure.
+ */
+export async function storeDocument(bytes: Buffer, contentType: "application/pdf") {
+  const path = `documents/${randomUUID()}.pdf`;
+  try {
+    await putObject(buckets.public, path, bytes, contentType);
+  } catch (err) {
+    console.error("Document upload failed.", err);
+    throw new UnavailableError("The file couldn't be stored. Try again in a moment.");
+  }
+  return path;
+}
+
+/** Deletes a stored document. Failures are logged, not thrown: an orphan file is harmless. */
+export async function removeDocument(path: string) {
+  try {
+    await removeObjects(buckets.public, [path]);
+  } catch (err) {
+    console.error("Document delete failed.", err);
+  }
+}
+
+/** Public address of a stored document; `downloadAs` makes browsers save it under that name. */
+export function documentUrl(path: string, downloadAs?: string) {
+  const url = publicUrl(path);
+  return downloadAs ? `${url}?download=${encodeURIComponent(downloadAs)}` : url;
 }

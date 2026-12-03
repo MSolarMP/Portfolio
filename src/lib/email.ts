@@ -1,13 +1,13 @@
 import "server-only";
 
-type Email = { to: string; subject: string; html: string; text: string };
+type Email = { to: string; subject: string; html: string; text: string; replyTo?: string };
 
 /**
  * Sends a transactional email through Resend's REST API (one POST, no SDK).
  * Without RESEND_API_KEY (local development) the email is printed to the
  * server console instead, so sign-in links still work offline.
  */
-export async function sendEmail({ to, subject, html, text }: Email) {
+export async function sendEmail({ to, subject, html, text, replyTo }: Email) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") {
@@ -26,6 +26,7 @@ export async function sendEmail({ to, subject, html, text }: Email) {
       subject,
       html,
       text,
+      ...(replyTo && { reply_to: replyTo }),
     }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -47,4 +48,45 @@ export function magicLinkEmail(url: string) {
     </div>
   </div>`;
   return { subject: "Your sign-in link · Matthew Pearce", html, text };
+}
+
+/** Escapes text for HTML email bodies. Visitor input must never be treated as markup. */
+export function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** New contact message, sent to the Keeper. "Reply" in their mail app answers the sender. */
+export function ravenEmail(
+  raven: { name: string; email: string; company: string | null; purpose: string; body: string },
+  inboxUrl: string,
+) {
+  // Subject lines are a header: no line breaks from visitor input.
+  const oneLine = (v: string) => v.replace(/[\r\n]+/g, " ").slice(0, 80);
+  const from = raven.company ? `${raven.name} (${raven.company})` : raven.name;
+  const subject = `New raven from ${oneLine(from)} · ${raven.purpose}`;
+  const text = [
+    `From: ${from} <${raven.email}>`,
+    `Purpose: ${raven.purpose}`,
+    "",
+    raven.body,
+    "",
+    `Reply to this email to answer, or open the inbox: ${inboxUrl}`,
+  ].join("\n");
+  const e = escapeHtml;
+  const html = `
+  <div lang="en" style="background:#efe3c6;padding:32px 16px;font-family:Georgia,serif;color:#2b2118">
+    <div style="max-width:560px;margin:0 auto;background:#f7eeda;border:1px solid #a87b2f;padding:28px">
+      <p style="font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#7a5418;margin:0 0 10px">A raven has landed</p>
+      <h1 style="font-size:22px;margin:0 0 6px">${e(from)}</h1>
+      <p style="margin:0 0 18px;color:#5c4a36">${e(raven.email)} · ${e(raven.purpose)}</p>
+      <div style="white-space:pre-wrap;font-size:16px;line-height:1.6;border-top:1px solid #c9ae78;padding-top:16px">${e(raven.body)}</div>
+      <p style="font-size:13px;color:#5c4a36;margin:22px 0 0">Reply to this email to answer, or <a href="${e(inboxUrl)}" style="color:#7c2d25">open the inbox</a>.</p>
+    </div>
+  </div>`;
+  return { subject, html, text, replyTo: raven.email };
 }

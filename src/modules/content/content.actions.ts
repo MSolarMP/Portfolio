@@ -1,6 +1,7 @@
 "use server";
 
 import { type ActionState, fromServiceError, invalid, success } from "@/lib/action-state";
+import { idArg } from "@/lib/validation/fields";
 import { requireAdmin } from "@/modules/auth";
 import { contentKeySchema, contentRichSchema, contentTextSchema } from "./content.schema";
 import * as service from "./content.service";
@@ -10,8 +11,12 @@ import * as service from "./content.service";
 const PAGE = "/admin/pages";
 const unknownBlock: ActionState = { status: "error", message: "Unknown copy block." };
 
-export async function updateContentTextAction(key: string, input: unknown): Promise<ActionState> {
+export async function updateContentTextAction(
+  rawKey: unknown,
+  input: unknown,
+): Promise<ActionState> {
   await requireAdmin(PAGE);
+  const key = idArg.parse(rawKey);
   if (!contentKeySchema.safeParse(key).success) return unknownBlock;
   const parsed = contentTextSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -23,8 +28,12 @@ export async function updateContentTextAction(key: string, input: unknown): Prom
   }
 }
 
-export async function updateContentRichAction(key: string, input: unknown): Promise<ActionState> {
+export async function updateContentRichAction(
+  rawKey: unknown,
+  input: unknown,
+): Promise<ActionState> {
   await requireAdmin(PAGE);
+  const key = idArg.parse(rawKey);
   if (!contentKeySchema.safeParse(key).success) return unknownBlock;
   const parsed = contentRichSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);

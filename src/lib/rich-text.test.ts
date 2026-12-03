@@ -17,7 +17,10 @@ describe("isSafeHref", () => {
     "//evil.com",
     "/\\evil.com",
     "ftp://x",
-  ])("rejects %s", (href) => expect(isSafeHref(href)).toBe(false));
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "java\tscript:alert(1)",
+  ])("rejects %j", (href) => expect(isSafeHref(href)).toBe(false));
 });
 
 describe("cleanRichDoc", () => {

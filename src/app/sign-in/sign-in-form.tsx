@@ -3,16 +3,25 @@
 import { useSearchParams } from "next/navigation";
 import { startTransition, useState, useTransition, ViewTransition, type FormEvent } from "react";
 import { safeNext } from "@/lib/safe-next";
+import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/site/turnstile";
 
 /**
  * POSTs to a Better Auth endpoint with a plain fetch, so the sign-in page ships no
  * auth library. Errors (including our 429 rate limit) come back as `{ message }`.
+ * The Turnstile token, when there is one, goes in the header Better Auth checks.
  */
-async function authPost(path: string, body: object): Promise<{ ok: boolean; error?: string }> {
+async function authPost(
+  path: string,
+  body: object,
+  captcha: string | null,
+): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch(`/api/auth${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(captcha && { "x-captcha-response": captcha }),
+      },
       body: JSON.stringify(body),
     });
     if (res.ok) return { ok: true };
@@ -35,16 +44,25 @@ export function SignInForm() {
       : null,
   );
   const [isPending, startPending] = useTransition();
+  // Bot check (only when a Turnstile site key is configured). Tokens are single-use.
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const waitingForCheck = Boolean(TURNSTILE_SITE_KEY) && !captcha;
 
   function send(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (waitingForCheck) {
+      setError("One moment: the bot check below hasn't finished yet.");
+      return;
+    }
     startPending(async () => {
-      const result = await authPost("/sign-in/magic-link", {
-        email,
-        callbackURL: next,
-        errorCallbackURL: "/sign-in",
-      });
+      const result = await authPost(
+        "/sign-in/magic-link",
+        { email, callbackURL: next, errorCallbackURL: "/sign-in" },
+        captcha,
+      );
+      if (TURNSTILE_SITE_KEY) setCaptchaReset((n) => n + 1);
       if (!result.ok) {
         setError(result.error ?? "The letter couldn't be sent. Check the address and send again.");
       } else {
@@ -113,9 +131,11 @@ export function SignInForm() {
             </p>
           )}
         </div>
+        {TURNSTILE_SITE_KEY && <Turnstile onToken={setCaptcha} resetKey={captchaReset} />}
         <button
           type="submit"
           disabled={isPending}
+          aria-disabled={waitingForCheck || undefined}
           className="bg-oxblood text-vellum font-display hover:bg-oxblood-dark border-oxblood-deep min-h-13 border font-bold tracking-widest shadow-[inset_0_0_0_3px_var(--color-oxblood),inset_0_0_0_4px_rgb(247_238_218/0.35)] disabled:cursor-wait"
         >
           {isPending ? "Sealing the letter…" : "Send the magic letter"}

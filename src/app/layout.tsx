@@ -30,6 +30,13 @@ export const metadata: Metadata = {
     template: "%s · Matthew Pearce",
   },
   description: "Full stack engineer building web and mobile products end to end.",
+  // Share previews. Pages add their own title/description; images come from opengraph-image.tsx.
+  openGraph: {
+    type: "website",
+    siteName: "Matthew Pearce",
+    locale: "en_ZA",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

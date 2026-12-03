@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { type ActionState, fromServiceError, invalid, success } from "@/lib/action-state";
 import { allow, limits, retryMessage } from "@/lib/ratelimit";
+import { idArg } from "@/lib/validation/fields";
 import { requireAdmin } from "@/modules/auth";
 import { imageFileError, mediaDetailsSchema } from "./media.schema";
 import * as service from "./media.service";
@@ -52,8 +53,9 @@ export async function uploadMediaAction(
   redirect(`${VAULT}/${id}?created=1`);
 }
 
-export async function updateMediaAction(id: string, input: unknown): Promise<ActionState> {
-  await requireAdmin(`${VAULT}/${id}`);
+export async function updateMediaAction(rawId: unknown, input: unknown): Promise<ActionState> {
+  await requireAdmin(VAULT);
+  const id = idArg.parse(rawId);
   const parsed = mediaDetailsSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {
@@ -65,8 +67,9 @@ export async function updateMediaAction(id: string, input: unknown): Promise<Act
   }
 }
 
-export async function deleteMediaAction(id: string): Promise<ActionState> {
-  await requireAdmin(`${VAULT}/${id}`);
+export async function deleteMediaAction(rawId: unknown): Promise<ActionState> {
+  await requireAdmin(VAULT);
+  const id = idArg.parse(rawId);
   try {
     await service.deleteMedia(id);
   } catch (err) {

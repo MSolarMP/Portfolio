@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { processImage, variantWidths } from "./media.process";
+import { processImage, variantWidths, ImageTooLargeError } from "./media.process";
 
 /** A JPEG with camera EXIF and a GPS position, like a phone photo. */
 function photo(width: number, height: number) {
@@ -64,5 +64,22 @@ describe("processImage", () => {
       .gif()
       .toBuffer();
     await expect(processImage(gif)).rejects.toThrow(/Unsupported/);
+  });
+
+  it("refuses images too large to decode safely, before decoding them", async () => {
+    // 12000×2 is tiny in bytes but wider than MAX_SIDE.
+    const wide = await sharp({
+      create: { width: 12_000, height: 2, channels: 3, background: "#000" },
+    })
+      .png()
+      .toBuffer();
+    await expect(processImage(wide)).rejects.toBeInstanceOf(ImageTooLargeError);
+    // 8000×8000 = 64 MP: highly compressible, but over MAX_PIXELS, so sharp refuses it.
+    const bomb = await sharp({
+      create: { width: 8000, height: 8000, channels: 3, background: "#000" },
+    })
+      .png()
+      .toBuffer();
+    await expect(processImage(bomb)).rejects.toThrow();
   });
 });

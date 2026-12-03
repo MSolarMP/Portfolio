@@ -25,6 +25,7 @@ const revalidateTag = vi.hoisted(() => vi.fn());
 
 vi.mock("./side-quests.repository", () => repo);
 vi.mock("@/modules/media", () => media);
+vi.mock("@/modules/auth", () => ({ requireAdmin: vi.fn(async () => ({})) }));
 vi.mock("next/cache", () => ({ revalidateTag, cacheLife: () => {}, cacheTag: () => {} }));
 
 const row = {

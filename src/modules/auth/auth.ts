@@ -2,10 +2,11 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 import { captcha, magicLink } from "better-auth/plugins";
 import { isAdminEmail, parseAdminEmails } from "./admin-emails";
+import { deliverMagicLink } from "./magic-link";
 import { db } from "@/db";
-import { magicLinkEmail, sendEmail } from "@/lib/email";
 
 /**
  * Sign-in is for the Keeper (site owner) only — there are no visitor accounts.
@@ -15,12 +16,21 @@ import { magicLinkEmail, sendEmail } from "@/lib/email";
 export const adminEmails = parseAdminEmails(process.env.ADMIN_EMAILS);
 const isKeeper = (email: string) => isAdminEmail(email, adminEmails);
 
-const turnstile = process.env.TURNSTILE_SECRET_KEY
+// Turnstile is on only when BOTH keys are set: the secret alone would refuse every
+// sign-in, because the form only shows the widget when it has the site key.
+const turnstileSecret = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  ? process.env.TURNSTILE_SECRET_KEY
+  : undefined;
+const turnstile = turnstileSecret
   ? [
       captcha({
         provider: "cloudflare-turnstile",
-        secretKey: process.env.TURNSTILE_SECRET_KEY,
+        secretKey: turnstileSecret,
         endpoints: ["/sign-in/magic-link"],
+        // Tokens solved on another site are refused.
+        ...(process.env.BETTER_AUTH_URL && {
+          allowedHostnames: [new URL(process.env.BETTER_AUTH_URL).hostname],
+        }),
       }),
     ]
   : [];
@@ -60,11 +70,10 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       expiresIn: 60 * 10,
+      // The check and the send run after the response, so the reply looks and takes the
+      // same for every address (see deliverMagicLink).
       sendMagicLink: async ({ email, url }) => {
-        // Silently skip strangers: the form looks the same either way, so it can't be used
-        // to discover the admin email or to spam other people's inboxes through Resend.
-        if (!isKeeper(email)) return;
-        await sendEmail({ to: email, ...magicLinkEmail(url) });
+        after(() => deliverMagicLink(email, url, { isKeeper }));
       },
     }),
     ...turnstile,

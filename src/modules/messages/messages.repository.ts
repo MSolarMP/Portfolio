@@ -65,3 +65,13 @@ export async function setArchivedAt(id: string, archivedAt: Date | null) {
 export async function remove(id: string) {
   await db.message.deleteMany({ where: { id } });
 }
+
+export function create(data: {
+  name: string;
+  email: string;
+  company: string | null;
+  purpose: string;
+  body: string;
+}) {
+  return db.message.create({ data, select: { id: true, createdAt: true } });
+}

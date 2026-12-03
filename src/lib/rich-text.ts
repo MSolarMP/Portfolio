@@ -36,6 +36,8 @@ const MARKS = new Set(["bold", "italic", "strike", "code", "link"]);
 /** http(s), mailto, same-site paths and in-page anchors. Never `javascript:` or `data:`. */
 export function isSafeHref(href: unknown): href is string {
   if (typeof href !== "string" || href.length > 2000) return false;
+  // Browsers drop tabs/newlines inside URLs, so "/\t/evil.com" would become "//evil.com".
+  if (/[\u0000-\u001f\u007f]/.test(href)) return false;
   const h = href.trim();
   if (h.startsWith("#")) return true;
   if (h.startsWith("/")) return !h.startsWith("//") && !h.startsWith("/\\");

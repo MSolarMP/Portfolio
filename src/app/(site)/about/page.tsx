@@ -13,7 +13,11 @@ const wrap = "mx-auto w-full max-w-300 px-4 sm:px-8";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = copyReader(await getPageCopy("about"));
-  return { title: t("about.title"), description: t("about.tagline") };
+  return {
+    title: t("about.title"),
+    description: t("about.tagline"),
+    alternates: { canonical: "/about" },
+  };
 }
 
 export default async function AboutPage() {

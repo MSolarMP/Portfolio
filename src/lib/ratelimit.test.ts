@@ -62,42 +62,40 @@ describe("allow", () => {
 });
 
 describe("limitMagicLink", () => {
-  it("lets requests through under the limits", async () => {
-    const limiters = { ip: fakeLimiter(5), email: fakeLimiter(5) };
-    expect(await limitMagicLink(magicLinkRequest("a@example.com"), limiters)).toBeNull();
+  it("lets requests through under the limit", async () => {
+    expect(await limitMagicLink(magicLinkRequest("a@example.com"), fakeLimiter(5))).toBeNull();
   });
 
   it("returns 429 with Retry-After once one IP asks too often", async () => {
-    const limiters = { ip: fakeLimiter(2), email: fakeLimiter(100) };
+    const ip = fakeLimiter(2);
     for (const email of ["a@x.io", "b@x.io"]) {
-      expect(await limitMagicLink(magicLinkRequest(email), limiters)).toBeNull();
+      expect(await limitMagicLink(magicLinkRequest(email), ip)).toBeNull();
     }
-    const res = await limitMagicLink(magicLinkRequest("c@x.io"), limiters);
+    const res = await limitMagicLink(magicLinkRequest("c@x.io"), ip);
     expect(res?.status).toBe(429);
     expect(Number(res?.headers.get("retry-after"))).toBeGreaterThan(0);
     expect((await res?.json()).message).toMatch(
-      /^Too many sign-in letters requested\. Try again in/,
+      /^Too many sign-in letters requested. Try again in/,
     );
   });
 
-  it("limits one email address even across different IPs", async () => {
-    const limiters = { ip: fakeLimiter(100), email: fakeLimiter(2) };
-    await limitMagicLink(magicLinkRequest("victim@x.io", "1.1.1.1"), limiters);
-    await limitMagicLink(magicLinkRequest("victim@x.io", "2.2.2.2"), limiters);
-    const res = await limitMagicLink(magicLinkRequest("Victim@X.io", "3.3.3.3"), limiters);
-    expect(res?.status).toBe(429);
+  it("doesn't block the Keeper's address for everyone when someone else floods it", async () => {
+    // The attacker's IP is used up; the Keeper, on another IP, still gets through.
+    const ip = fakeLimiter(2);
+    for (let i = 0; i < 5; i++)
+      await limitMagicLink(magicLinkRequest("keeper@x.io", "6.6.6.6"), ip);
+    expect(await limitMagicLink(magicLinkRequest("keeper@x.io", "1.1.1.1"), ip)).toBeNull();
   });
 
-  it("never stores the raw IP or email", async () => {
-    const limiters = { ip: fakeLimiter(5), email: fakeLimiter(5) };
-    await limitMagicLink(magicLinkRequest("keeper@example.com"), limiters);
-    const keys = [...limiters.ip.calls.keys(), ...limiters.email.calls.keys()].join(" ");
-    expect(keys).not.toMatch(/keeper|example|203\.0\.113/);
+  it("never stores the raw IP", async () => {
+    const ip = fakeLimiter(5);
+    await limitMagicLink(magicLinkRequest("keeper@example.com"), ip);
+    expect([...ip.calls.keys()].join(" ")).not.toMatch(/203.0.113/);
   });
 
   it("leaves the request body readable for Better Auth", async () => {
     const req = magicLinkRequest("a@example.com");
-    await limitMagicLink(req, { ip: fakeLimiter(5), email: fakeLimiter(5) });
+    await limitMagicLink(req, fakeLimiter(5));
     expect((await req.json()).email).toBe("a@example.com");
   });
 });

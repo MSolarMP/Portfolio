@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ContentSkeleton } from "@/components/admin/content-skeleton";
 import { PageHeader } from "@/components/admin/page-header";
-import { getSettings } from "@/modules/settings";
+import { getCvDownload, getCvFile, getSettings } from "@/modules/settings";
+import { CvForm } from "./cv-form";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -17,6 +18,7 @@ export default function SettingsAdmin() {
       />
       <Suspense fallback={<ContentSkeleton label="Loading settings…" />}>
         <Form />
+        <Cv />
       </Suspense>
     </div>
   );
@@ -31,7 +33,14 @@ async function Form() {
         roleType: s.roleType ?? "",
         githubUrl: s.githubUrl ?? "",
         linkedinUrl: s.linkedinUrl ?? "",
+        contactEmail: s.contactEmail ?? "",
+        phone: s.phone ?? "",
       }}
     />
   );
+}
+
+async function Cv() {
+  const [current, download] = await Promise.all([getCvFile(), getCvDownload()]);
+  return <CvForm current={current} url={download?.url ?? null} />;
 }

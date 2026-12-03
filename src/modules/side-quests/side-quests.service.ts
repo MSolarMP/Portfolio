@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/modules/auth";
 import { cacheLife, cacheTag } from "next/cache";
 import { tags } from "@/lib/cache-tags";
 import { readRichDoc } from "@/lib/rich-text";
@@ -46,11 +47,13 @@ export type SideQuestPublic = ReturnType<typeof toPublic>;
 
 /** Admin: every side quest in display order. Uncached, so the Keeper always sees the latest. */
 export async function listSideQuests() {
+  await requireAdmin();
   return (await repo.findAll()).map(toAdmin);
 }
 
 /** Admin: one side quest. Throws NotFoundError. */
 export async function getSideQuest(id: string) {
+  await requireAdmin();
   const row = await repo.findById(id);
   if (!row) throw new NotFoundError(RESOURCE);
   return toAdmin(row);
@@ -72,7 +75,8 @@ export async function getPublishedSideQuest(id: string) {
 }
 
 /** Admin overview: how many side quests, and how many are drafts. */
-export function countSideQuests() {
+export async function countSideQuests() {
+  await requireAdmin();
   return repo.counts();
 }
 

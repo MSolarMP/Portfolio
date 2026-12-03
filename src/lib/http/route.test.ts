@@ -1,7 +1,14 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { ConflictError, DuplicateError, NotFoundError, ValidationError } from "@/lib/errors";
+import {
+  ConflictError,
+  DuplicateError,
+  HumanCheckError,
+  NotFoundError,
+  RateLimitedError,
+  ValidationError,
+} from "@/lib/errors";
 import { readJson } from "./body";
 import { ApiError } from "@/lib/http/errors";
 import { errorResponse, route } from "./route";
@@ -59,13 +66,42 @@ describe("route()", () => {
     expect(res.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("rejects an unsafe request without an Origin header", async () => {
+  it("rejects an unsafe request that carries a cookie but no matching Origin (CSRF)", async () => {
+    const handler = route("public", async () => new Response(null, { status: 204 }));
+    for (const origin of [null, "https://evil.example"]) {
+      const headers: Record<string, string> = { cookie: "better-auth.session_token=x" };
+      if (origin) headers.origin = origin;
+      const res = await handler(
+        new NextRequest("http://localhost/api/v1/x", { method: "POST", headers }),
+        ctx,
+      );
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it("lets a cookie-less outside client (curl, an app) call a public write", async () => {
     const handler = route("public", async () => new Response(null, { status: 204 }));
     const res = await handler(
       new NextRequest("http://localhost/api/v1/x", { method: "POST" }),
       ctx,
     );
+    expect(res.status).toBe(204);
+  });
+
+  it("maps rate limits to 429 + Retry-After and failed bot checks to 403", async () => {
+    const limited = route("public", async () => {
+      throw new RateLimitedError("Slow down.", 120);
+    });
+    let res = await limited(new NextRequest("http://localhost/api/v1/x"), ctx);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("120");
+
+    const bot = route("public", async () => {
+      throw new HumanCheckError();
+    });
+    res = await bot(new NextRequest("http://localhost/api/v1/x"), ctx);
     expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe("bot_check_failed");
   });
 
   it("allows a same-origin unsafe request on a public route", async () => {

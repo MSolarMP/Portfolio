@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { type ActionState, fromServiceError, invalid, success } from "@/lib/action-state";
 import { reorderSchema } from "@/lib/validation/reorder";
+import { idArg } from "@/lib/validation/fields";
 import { requireAdmin } from "@/modules/auth";
 import { sideQuestCreateSchema, sideQuestUpdateSchema } from "./side-quests.schema";
 import * as service from "./side-quests.service";
@@ -30,8 +31,9 @@ export async function createSideQuestAction(input: unknown): Promise<ActionState
   redirect(`${LIST}/${id}?created=1`);
 }
 
-export async function updateSideQuestAction(id: string, input: unknown): Promise<ActionState> {
-  await requireAdmin(`${LIST}/${id}`);
+export async function updateSideQuestAction(rawId: unknown, input: unknown): Promise<ActionState> {
+  await requireAdmin(LIST);
+  const id = idArg.parse(rawId);
   const parsed = sideQuestUpdateSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
 
@@ -44,8 +46,9 @@ export async function updateSideQuestAction(id: string, input: unknown): Promise
   }
 }
 
-export async function deleteSideQuestAction(id: string): Promise<ActionState> {
-  await requireAdmin(`${LIST}/${id}`);
+export async function deleteSideQuestAction(rawId: unknown): Promise<ActionState> {
+  await requireAdmin(LIST);
+  const id = idArg.parse(rawId);
   await service.deleteSideQuest(id);
   redirect(LIST);
 }

@@ -1,5 +1,12 @@
 import type { z } from "zod";
-import { ConflictError, NotFoundError, UnavailableError, ValidationError } from "./errors";
+import {
+  ConflictError,
+  HumanCheckError,
+  NotFoundError,
+  RateLimitedError,
+  UnavailableError,
+  ValidationError,
+} from "./errors";
 
 /**
  * What every admin server action (controller) returns to `useActionState`.
@@ -35,7 +42,13 @@ export function fromServiceError(err: unknown): ActionState {
   if (err instanceof ValidationError || err instanceof ConflictError) {
     return { status: "error", message: err.message, fieldErrors: err.errors };
   }
-  if (err instanceof UnavailableError) return { status: "error", message: err.message };
+  if (
+    err instanceof UnavailableError ||
+    err instanceof RateLimitedError ||
+    err instanceof HumanCheckError
+  ) {
+    return { status: "error", message: err.message };
+  }
   if (err instanceof NotFoundError) {
     return { status: "error", message: `${err.resource} no longer exists. Go back to the list.` };
   }

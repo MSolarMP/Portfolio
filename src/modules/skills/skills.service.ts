@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/modules/auth";
 import { cacheLife, cacheTag } from "next/cache";
 import { invalidate } from "@/lib/cache";
 import { tags } from "@/lib/cache-tags";
@@ -21,7 +22,8 @@ function duplicateName(err: unknown): never {
 }
 
 /** Admin: every skill, in display order within each category. */
-export function listSkills() {
+export async function listSkills() {
+  await requireAdmin();
   return repo.findAll();
 }
 

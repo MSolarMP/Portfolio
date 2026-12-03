@@ -5,11 +5,14 @@
  */
 export {
   deleteMedia,
+  documentUrl,
   getMedia,
   listMedia,
   listMediaOptions,
   mediaExists,
   publicImageSelect,
+  removeDocument,
+  storeDocument,
   toPublicImage,
   updateMediaDetails,
   uploadImage,

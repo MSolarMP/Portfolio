@@ -6,12 +6,18 @@
 export {
   chapterExists,
   createChapter,
+  createEducation,
   deleteChapter,
+  deleteEducation,
   getChapter,
   getChronicle,
+  getEducation,
   getExperience,
   listChapterOptions,
   listChapters,
+  listEducation,
   reorderChapters,
+  reorderEducation,
   updateChapter,
+  updateEducation,
 } from "./chronicle.service";

@@ -9,7 +9,11 @@ const wrap = "mx-auto w-full max-w-300 px-4 sm:px-8";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = copyReader(await getPageCopy("quests"));
-  return { title: t("quests.title"), description: t("quests.intro") };
+  return {
+    title: t("quests.title"),
+    description: t("quests.intro"),
+    alternates: { canonical: "/quests" },
+  };
 }
 
 /** The Quest Board: every published case study and personal project. */

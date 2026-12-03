@@ -59,3 +59,25 @@ export const chapterSchema = z
   }));
 
 export type ChapterInput = z.output<typeof chapterSchema>;
+
+// ── Education ("Training grounds" on the Chronicle) ───────────
+
+/** What kind of training a row is. Diplomas and certifications show in separate groups. */
+export const EDUCATION_KINDS = [
+  { key: "diploma", label: "Diploma / degree" },
+  { key: "certification", label: "Certification" },
+] as const;
+
+export type EducationKind = (typeof EDUCATION_KINDS)[number]["key"];
+
+const kindKeys = EDUCATION_KINDS.map((k) => k.key) as [EducationKind, ...EducationKind[]];
+
+/** One qualification. `years` is free text as on the CV, e.g. "2021 – 2022" or "2024". */
+export const educationSchema = z.strictObject({
+  title: requiredText(120, "Name the qualification."),
+  institution: requiredText(120, "Name the institution or issuer."),
+  years: requiredText(40, "Add the year or years."),
+  kind: z.enum(kindKeys, "Pick a kind."),
+});
+
+export type EducationInput = z.output<typeof educationSchema>;

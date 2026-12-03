@@ -36,13 +36,13 @@ vi.mock("@/modules/auth", () => ({
   }),
 }));
 vi.mock("@/db", () => ({ db: dbProxy, jsonOrNull: record("jsonOrNull") }));
-vi.mock("@/server/media/storage", () => ({
+vi.mock("@/modules/media/media.storage", () => ({
   buckets: { originals: "originals", public: "media" },
   putObject: record("storage.putObject"),
   removeObjects: record("storage.removeObjects"),
   publicUrl: record("storage.publicUrl"),
 }));
-vi.mock("@/server/media/process", () => ({ processImage: record("processImage") }));
+vi.mock("@/modules/media/media.process", () => ({ processImage: record("processImage") }));
 vi.mock("@/lib/ratelimit", () => ({
   limits: {},
   allow: record("ratelimit.allow"),
@@ -58,7 +58,11 @@ vi.mock("next/cache", () => ({
 vi.mock("next/navigation", () => ({ redirect: record("redirect") }));
 
 /** Actions anyone may call on purpose. Listing one here is a deliberate, reviewed decision. */
-const PUBLIC_ACTIONS = new Set(["auth/auth.actions.ts → signOut"]);
+const PUBLIC_ACTIONS = new Set([
+  "auth/auth.actions.ts → signOut",
+  "messages/messages.actions.ts → sendRavenAction",
+  "settings/settings.actions.ts → revealPhoneAction",
+]);
 
 // Every server-action file, found at test time.
 const modules = import.meta.glob<Record<string, unknown>>([

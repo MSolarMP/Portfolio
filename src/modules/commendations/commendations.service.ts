@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/modules/auth";
 import { cacheLife, cacheTag } from "next/cache";
 import { invalidate } from "@/lib/cache";
 import { tags } from "@/lib/cache-tags";
@@ -14,12 +15,14 @@ import type { CommendationInput } from "./commendations.schema";
 
 const RESOURCE = "Commendation";
 
-export function listCommendations() {
+export async function listCommendations() {
+  await requireAdmin();
   return repo.findAll();
 }
 
 /** Throws NotFoundError. */
 export async function getCommendation(id: string) {
+  await requireAdmin();
   const row = await repo.findById(id);
   if (!row) throw new NotFoundError(RESOURCE);
   return row;

@@ -1,5 +1,5 @@
 /**
- * Messages module (the Ravens inbox). Public API for admin pages.
+ * Messages module (the Ravens inbox). Public API for admin pages and the contact form.
  * Server actions: `./messages.actions`.
  */
 export {
@@ -7,6 +7,7 @@ export {
   deleteMessage,
   getMessage,
   listMessages,
+  receiveRaven,
   setMessageArchived,
   setMessageRead,
   type MessageView,

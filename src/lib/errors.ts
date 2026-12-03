@@ -69,3 +69,22 @@ export async function orNull<T>(promise: Promise<T>): Promise<T | null> {
     throw err;
   }
 }
+
+/** Too many requests from this caller; `retryAfterSeconds` says when to try again. → 429 */
+export class RateLimitedError extends Error {
+  constructor(
+    message: string,
+    public readonly retryAfterSeconds: number,
+  ) {
+    super(message);
+    this.name = "RateLimitedError";
+  }
+}
+
+/** The bot check (Cloudflare Turnstile) was missing or failed. → 403 */
+export class HumanCheckError extends Error {
+  constructor(message = "The bot check didn't pass. Try it again.") {
+    super(message);
+    this.name = "HumanCheckError";
+  }
+}
