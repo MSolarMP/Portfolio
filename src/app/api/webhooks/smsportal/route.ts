@@ -17,12 +17,21 @@ const report = z
  * POST /api/webhooks/smsportal: SMS delivery reports (DLRs). Configure it in the
  * SMSPortal Control Panel (Settings → Webhooks) with signatures on; the secret goes in
  * SMSPORTAL_WEBHOOK_SECRET. `customerId` is our Notification id (set when sending).
- * Unsigned requests get 401; everything else 200, as SMSPortal asks, so it stops retrying.
+ *
+ * Every request gets 200, as SMSPortal asks ("always return 2xx"). That's also what lets
+ * its Control Panel save the webhook: the save-time test can arrive before signatures
+ * are on. Only correctly signed reports are applied; anything else is logged and ignored,
+ * so a forged report changes nothing.
  */
 export async function POST(req: Request) {
   const raw = await req.text();
   if (!verifySmsPortal(process.env.SMSPORTAL_WEBHOOK_SECRET, req, raw)) {
-    return Response.json({ error: "invalid signature" }, { status: 401 });
+    console.warn(
+      process.env.SMSPORTAL_WEBHOOK_SECRET
+        ? "SMSPortal webhook: bad or missing signature; report ignored."
+        : "SMSPortal webhook: SMSPORTAL_WEBHOOK_SECRET isn't set; report ignored.",
+    );
+    return Response.json({ ok: true, applied: 0 });
   }
   let body: unknown = null;
   try {

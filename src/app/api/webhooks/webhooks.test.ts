@@ -85,9 +85,17 @@ describe("POST /api/webhooks/smsportal", () => {
     ]);
   });
 
-  it("refuses a forged report", async () => {
+  it("answers 200 to a forged or unsigned report but applies nothing", async () => {
+    // 2xx always (SMSPortal's rule, and its Control Panel's save-time test needs it),
+    // yet only verified reports may touch the delivery log.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const body = JSON.stringify({ customerId: "n1", status: "DELIVRD" });
-    expect((await smsportal(smsRequest(body, false))).status).toBe(401);
+    const forged = await smsportal(smsRequest(body, false));
+    expect(forged.status).toBe(200);
+    expect(await forged.json()).toEqual({ ok: true, applied: 0 });
+
+    vi.stubEnv("SMSPORTAL_WEBHOOK_SECRET", "");
+    expect((await smsportal(smsRequest(body))).status).toBe(200);
     expect(notifications.applySmsPortalReport).not.toHaveBeenCalled();
   });
 });
