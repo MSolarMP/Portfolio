@@ -63,6 +63,7 @@ const ADMIN_READS = new Set([
   "messages.listMessages",
   "messages.countMessages",
   "messages.getMessage",
+  "notifications.listDeliveryLog",
   "quests.listQuests",
   "quests.getQuest",
   "quests.countQuests",

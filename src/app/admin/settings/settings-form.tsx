@@ -9,6 +9,7 @@ type Values = {
   openToWork: boolean;
   roleType: string;
   githubUrl: string;
+  sourceUrl: string;
   linkedinUrl: string;
   contactEmail: string;
   phone: string;
@@ -18,6 +19,7 @@ const trim = (v: Values): Values => ({
   ...v,
   roleType: v.roleType.trim(),
   githubUrl: v.githubUrl.trim(),
+  sourceUrl: v.sourceUrl.trim(),
   linkedinUrl: v.linkedinUrl.trim(),
   contactEmail: v.contactEmail.trim(),
   phone: v.phone.trim(),
@@ -77,6 +79,24 @@ export function SettingsForm({ initial }: { initial: Values }) {
               placeholder="https://github.com/…"
               value={values.githubUrl}
               onChange={(e) => set("githubUrl", e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="This site's source code"
+          error={errors.sourceUrl}
+          hint="The public repository, linked from the Architecture page."
+        >
+          {(field) => (
+            <input
+              {...field}
+              name="sourceUrl"
+              type="url"
+              inputMode="url"
+              placeholder="https://github.com/…/…"
+              value={values.sourceUrl}
+              onChange={(e) => set("sourceUrl", e.target.value)}
               className={fieldClass}
             />
           )}

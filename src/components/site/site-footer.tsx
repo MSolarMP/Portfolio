@@ -26,6 +26,11 @@ export async function SiteFooter() {
                 Send a Raven
               </Link>
             </li>
+            <li>
+              <Link href="/api-docs" className={linkClass}>
+                API
+              </Link>
+            </li>
             {settings.githubUrl && (
               <li>
                 <a href={settings.githubUrl} rel="me" className={linkClass}>

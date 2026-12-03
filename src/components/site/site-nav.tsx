@@ -9,6 +9,7 @@ const links = [
   { label: "Side Quests", href: "/about" },
   { label: "Quests", href: "/quests" },
   { label: "Chronicle", href: "/chronicle" },
+  { label: "Architecture", href: "/architecture" },
   { label: "Contact", href: "/contact" },
 ] as const;
 

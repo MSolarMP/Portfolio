@@ -7,6 +7,7 @@ export {
   deleteMessage,
   getMessage,
   listMessages,
+  messageForAlert,
   receiveRaven,
   setMessageArchived,
   setMessageRead,

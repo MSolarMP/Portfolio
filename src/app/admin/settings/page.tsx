@@ -32,6 +32,7 @@ async function Form() {
         openToWork: s.openToWork,
         roleType: s.roleType ?? "",
         githubUrl: s.githubUrl ?? "",
+        sourceUrl: s.sourceUrl ?? "",
         linkedinUrl: s.linkedinUrl ?? "",
         contactEmail: s.contactEmail ?? "",
         phone: s.phone ?? "",

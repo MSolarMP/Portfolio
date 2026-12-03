@@ -34,6 +34,8 @@ export const limits = {
   signInEmail: make("signin-email", Ratelimit.slidingWindow(10, "1 h")),
   /** Contact-form messages ("ravens") from one IP address. */
   raven: make("raven-ip", Ratelimit.slidingWindow(5, "1 h")),
+  /** SMS alerts to the Keeper, across the whole site: texts cost money. */
+  smsDaily: make("sms-daily", Ratelimit.slidingWindow(10, "1 d")),
   /** Phone number reveals from one IP address. */
   phone: make("phone-ip", Ratelimit.slidingWindow(5, "1 h")),
   /** Media uploads by the Keeper: a backstop against a stuck loop or a stolen session. */

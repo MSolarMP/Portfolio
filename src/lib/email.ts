@@ -3,18 +3,25 @@ import "server-only";
 type Email = { to: string; subject: string; html: string; text: string; replyTo?: string };
 
 /**
- * Sends a transactional email through Resend's REST API (one POST, no SDK).
+ * Sends a transactional email through Resend's REST API (one POST, no SDK) and returns
+ * Resend's email id (its delivery webhooks refer to it), or null when only printed.
  * Without RESEND_API_KEY (local development) the email is printed to the
  * server console instead, so sign-in links still work offline.
  */
-export async function sendEmail({ to, subject, html, text, replyTo }: Email) {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  text,
+  replyTo,
+}: Email): Promise<{ id: string | null }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY is not set — cannot send email in production.");
     }
     console.info(`\n[email:dev] To: ${to}\n[email:dev] Subject: ${subject}\n${text}\n`);
-    return;
+    return { id: null };
   }
 
   const res = await fetch("https://api.resend.com/emails", {
@@ -31,6 +38,8 @@ export async function sendEmail({ to, subject, html, text, replyTo }: Email) {
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Email failed: ${res.status} ${await res.text()}`);
+  const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
+  return { id: typeof body?.id === "string" ? body.id : null };
 }
 
 export function magicLinkEmail(url: string) {

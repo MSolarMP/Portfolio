@@ -16,6 +16,11 @@ export const settingsSchema = z.strictObject({
     /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9-]+\/?$/i,
     "Use your GitHub profile address (https://github.com/…).",
   ),
+  /** This site's public repository, linked from the Architecture page. */
+  sourceUrl: optionalHttpsUrl(
+    /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/?$/i,
+    "Use the repository address (https://github.com/<user>/<repo>).",
+  ),
   linkedinUrl: optionalHttpsUrl(
     /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/in\/[^\s/?#]+\/?$/i,
     "Use your LinkedIn profile address (https://www.linkedin.com/in/…).",
@@ -48,6 +53,7 @@ export const SETTING_DEFAULTS: Settings = {
   openToWork: false,
   roleType: null,
   githubUrl: null,
+  sourceUrl: null,
   linkedinUrl: null,
   contactEmail: null,
   phone: null,
@@ -59,6 +65,7 @@ const stored = z
     openToWork: z.boolean(),
     roleType: z.string().nullable(),
     githubUrl: z.string().nullable(),
+    sourceUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),
     contactEmail: z.string().nullable(),
     phone: z.string().nullable(),

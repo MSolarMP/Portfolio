@@ -29,6 +29,7 @@
     "@upstash/ratelimit": "^2.2.1",
     "@upstash/redis": "^1.41.0",
     "better-auth": "^1.7.25",
+    "inngest": "4.26.2",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",
@@ -55,5 +56,10 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "inngest": {
+      "zod": "$zod"
+    }
   }
 }

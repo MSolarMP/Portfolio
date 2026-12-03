@@ -14,6 +14,7 @@ function parse(entries: Record<string, string | boolean>) {
     openToWork: false,
     roleType: "",
     githubUrl: "",
+    sourceUrl: "",
     linkedinUrl: "",
     contactEmail: "",
     phone: "",
@@ -27,6 +28,7 @@ describe("settingsSchema", () => {
       openToWork: true,
       roleType: "Full-time",
       githubUrl: null,
+      sourceUrl: null,
       linkedinUrl: null,
       contactEmail: null,
       phone: null,
@@ -34,6 +36,9 @@ describe("settingsSchema", () => {
   });
 
   it.each([
+    ["sourceUrl", "https://github.com/MSolarMP/Portfolio", true],
+    ["sourceUrl", "https://github.com/MSolarMP", false],
+    ["sourceUrl", "https://evil.example/MSolarMP/Portfolio", false],
     ["contactEmail", "hello@mattcreates.co.za", true],
     ["contactEmail", "not an email", false],
     ["phone", "+27 82 123 4567", true],

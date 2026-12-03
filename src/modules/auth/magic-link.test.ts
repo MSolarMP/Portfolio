@@ -8,7 +8,9 @@ const limiter = (success: boolean) => ({
 
 describe("deliverMagicLink", () => {
   it("sends the Keeper their link", async () => {
-    const send = vi.fn<(email: { to: string }) => Promise<void>>(async () => {});
+    const send = vi.fn<(email: { to: string }) => Promise<{ id: string | null }>>(async () => ({
+      id: null,
+    }));
     await deliverMagicLink("keeper@example.com", "https://site/verify?token=t", {
       isKeeper,
       limiter: limiter(true),
@@ -19,7 +21,7 @@ describe("deliverMagicLink", () => {
   });
 
   it("sends strangers nothing and doesn't count them against the Keeper's cap", async () => {
-    const send = vi.fn(async () => {});
+    const send = vi.fn(async () => ({ id: null }));
     const l = limiter(true);
     await deliverMagicLink("stranger@example.com", "u", { isKeeper, limiter: l, send });
     expect(send).not.toHaveBeenCalled();
@@ -27,7 +29,7 @@ describe("deliverMagicLink", () => {
   });
 
   it("skips silently once the hourly cap is used up", async () => {
-    const send = vi.fn(async () => {});
+    const send = vi.fn(async () => ({ id: null }));
     const warn = vi.spyOn(console, "warn").mockImplementationOnce(() => {});
     await deliverMagicLink("keeper@example.com", "u", { isKeeper, limiter: limiter(false), send });
     expect(send).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import "server-only";
 import { adminEmails, requireAdmin } from "@/modules/auth";
 import { ravenEmail, sendEmail } from "@/lib/email";
+import { events, inngest } from "@/lib/inngest";
 import { HumanCheckError, NotFoundError, RateLimitedError } from "@/lib/errors";
 import { allow, limits, retryMessage } from "@/lib/ratelimit";
 import { turnstileConfigured, verifyTurnstile } from "@/lib/turnstile";
@@ -54,8 +55,8 @@ type Sender = { ip: string; captcha: string | null };
 let warnedNoTurnstile = false;
 
 /**
- * Takes in a raven: rate limit per IP → bot check → save → email the Keeper.
- * Throws RateLimitedError or HumanCheckError. A failed email doesn't fail the message:
+ * Takes in a raven: rate limit per IP → bot check → save → queue the Keeper's alerts.
+ * Throws RateLimitedError or HumanCheckError. A failed alert doesn't fail the message:
  * it's already in the Archive inbox, and the error is logged.
  *
  * A filled-in honeypot (`website`) is treated as success without saving anything,
@@ -86,16 +87,35 @@ export async function receiveRaven(input: RavenInput, { ip, captcha }: Sender) {
     purpose: purposeLabel(input.purpose),
     body: input.body,
   };
-  await repo.create(raven);
+  const { id } = await repo.create(raven);
 
-  const [keeper] = adminEmails;
-  if (keeper) {
-    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-    try {
-      await sendEmail({ to: keeper, ...ravenEmail(raven, `${site}/admin/messages`) });
-    } catch (err) {
-      console.error("Raven saved, but the email alert failed.", err);
+  // Alerts run as background jobs (email + throttled SMS, with retries and a delivery log).
+  // If the queue can't be reached, email the Keeper directly so a message is never missed.
+  try {
+    await inngest.send({ name: events.ravenReceived, data: { messageId: id } });
+  } catch (err) {
+    console.error("Couldn't queue the raven alerts; emailing directly.", err);
+    const [keeper] = adminEmails;
+    if (keeper) {
+      const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+      try {
+        await sendEmail({
+          to: keeper,
+          ...ravenEmail({ ...raven }, `${site}/admin/messages/${id}`),
+        });
+      } catch (mailErr) {
+        console.error("Raven saved, but the fallback email failed too.", mailErr);
+      }
     }
   }
   return { received: true as const };
+}
+
+/**
+ * For the alert jobs: the message's details, or null if it was deleted meanwhile.
+ * Not guarded by requireAdmin: background jobs have no session, and the result only
+ * ever goes to the Keeper's own inbox and phone.
+ */
+export function messageForAlert(id: string) {
+  return repo.findForAlert(id);
 }

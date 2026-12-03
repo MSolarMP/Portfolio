@@ -75,3 +75,10 @@ export function create(data: {
 }) {
   return db.message.create({ data, select: { id: true, createdAt: true } });
 }
+
+export function findForAlert(id: string) {
+  return db.message.findUnique({
+    where: { id },
+    select: { id: true, name: true, email: true, company: true, purpose: true, body: true },
+  });
+}

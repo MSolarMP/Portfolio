@@ -3,6 +3,9 @@ import { HumanCheckError, RateLimitedError } from "@/lib/errors";
 import { receiveRaven } from "./messages.service";
 
 const repo = vi.hoisted(() => ({ create: vi.fn(async () => ({ id: "m1" })) }));
+const queue = vi.hoisted(() => ({
+  send: vi.fn<(event: unknown) => Promise<{ ids: string[] }>>(async () => ({ ids: ["e1"] })),
+}));
 const email = vi.hoisted(() => ({
   sendEmail: vi.fn(async () => {}),
   ravenEmail: vi.fn(() => ({ subject: "s", html: "h", text: "t", replyTo: "r" })),
@@ -16,6 +19,10 @@ const turnstile = vi.hoisted(() => ({
 }));
 
 vi.mock("./messages.repository", () => repo);
+vi.mock("@/lib/inngest", () => ({
+  inngest: queue,
+  events: { ravenReceived: "message/received" },
+}));
 vi.mock("@/lib/email", () => email);
 vi.mock("@/modules/auth", () => ({
   adminEmails: new Set(["keeper@example.com"]),
@@ -47,11 +54,22 @@ beforeEach(() => {
 });
 
 describe("receiveRaven", () => {
-  it("saves the message with the purpose's label and emails the Keeper", async () => {
+  it("saves the message with the purpose's label and queues the Keeper's alerts", async () => {
     await expect(receiveRaven(raven, from)).resolves.toEqual({ received: true });
     expect(repo.create).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Ada", purpose: "A role on my team" }),
     );
+    expect(queue.send).toHaveBeenCalledWith({
+      name: "message/received",
+      data: { messageId: "m1" },
+    });
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("emails the Keeper directly when the queue can't be reached", async () => {
+    queue.send.mockRejectedValueOnce(new Error("no event key"));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    await expect(receiveRaven(raven, from)).resolves.toEqual({ received: true });
     expect(email.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "keeper@example.com" }),
     );
@@ -88,9 +106,10 @@ describe("receiveRaven", () => {
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
 
-  it("keeps the message when the email alert fails", async () => {
+  it("keeps the message when the queue and the fallback email both fail", async () => {
+    queue.send.mockRejectedValueOnce(new Error("no event key"));
     email.sendEmail.mockRejectedValueOnce(new Error("Resend down"));
-    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(receiveRaven(raven, from)).resolves.toEqual({ received: true });
     expect(repo.create).toHaveBeenCalled();
   });
