@@ -4,15 +4,17 @@ import { CommendationCard } from "@/components/site/commendation-card";
 import { Ornament } from "@/components/site/ornament";
 import { QuestCard } from "@/components/site/quest-card";
 import { SectionHeading } from "@/components/site/section-heading";
-import { copyReader, initials } from "@/lib/copy";
+import { copyReader } from "@/lib/copy";
 import { formatMonthRange } from "@/lib/format";
 import { SKILL_CATEGORIES } from "@/modules/skills/skills.schema";
 import { getChronicle, getExperience } from "@/modules/chronicle";
 import { listPublishedCommendations } from "@/modules/commendations";
 import { getPageCopy } from "@/modules/content";
 import { getFeaturedQuests } from "@/modules/quests";
-import { getPublicSettings } from "@/modules/settings";
+import { getPortrait, getPublicSettings } from "@/modules/settings";
 import { getSkills } from "@/modules/skills";
+import { SealMark } from "@/components/seal-mark";
+import { SiteImage } from "@/components/site/site-image";
 
 type Copy = ReturnType<typeof copyReader>;
 
@@ -41,7 +43,7 @@ export default async function Home() {
 }
 
 async function Hero({ t }: { t: Copy }) {
-  const xp = await getExperience();
+  const [xp, portrait] = await Promise.all([getExperience(), getPortrait()]);
   const name = t("home.hero.name");
   const sheet = [
     ["Class", t("home.sheet.class")],
@@ -85,10 +87,24 @@ async function Hero({ t }: { t: Copy }) {
       </div>
 
       <div className="flex min-w-70 flex-[0_1_400px] flex-col">
-        {/* Portrait frame. The commissioned art goes here once it's uploaded (Phase 2 checklist). */}
-        <div className="ledger-card gem p-3.5" data-decor>
-          <div className="bg-aged border-rule flex h-80 items-center justify-center border sm:h-115">
-            <span className="wax-seal h-36 w-36 text-5xl">{initials(name)}</span>
+        {/* Portrait frame: the image picked in admin Settings, or the wax seal until there is one.
+            Only the placeholder is decoration (Plain view hides it); a portrait is content. */}
+        <div className="ledger-card gem p-3.5" data-decor={portrait ? undefined : true}>
+          <div
+            className={`bg-aged border-rule h-80 overflow-hidden border sm:h-115 ${
+              portrait ? "[&>picture]:block [&>picture]:h-full" : "flex items-center justify-center"
+            }`}
+          >
+            {portrait ? (
+              <SiteImage
+                image={portrait}
+                sizes="(min-width: 640px) 372px, 90vw"
+                priority
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <SealMark className="h-36 w-36" />
+            )}
           </div>
         </div>
         {xp && (

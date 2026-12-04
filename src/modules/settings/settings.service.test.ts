@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HumanCheckError, RateLimitedError, UnavailableError, ValidationError } from "@/lib/errors";
-import { getPublicSettings, removeCv, revealPhone, uploadCv } from "./settings.service";
+import {
+  getPortrait,
+  getPublicSettings,
+  removeCv,
+  revealPhone,
+  saveSettings,
+  uploadCv,
+} from "./settings.service";
 
 const stored = vi.hoisted(() => ({ rows: [] as { key: string; value: unknown }[] }));
 const repo = vi.hoisted(() => ({
@@ -11,6 +18,8 @@ const media = vi.hoisted(() => ({
   storeDocument: vi.fn(async () => "documents/new.pdf"),
   removeDocument: vi.fn(async () => {}),
   documentUrl: vi.fn((p: string) => `https://cdn/${p}`),
+  mediaExists: vi.fn(async (id: string) => id === "img-1"),
+  getPublicImage: vi.fn(async (id: string) => (id === "img-1" ? { src: "portrait.webp" } : null)),
 }));
 const limiter = vi.hoisted(() => ({ ok: true }));
 const turnstile = vi.hoisted(() => ({ configured: true, valid: true }));
@@ -47,6 +56,30 @@ describe("public settings", () => {
     const settings = await getPublicSettings();
     expect(settings).not.toHaveProperty("phone");
     expect(JSON.stringify(settings)).not.toContain("123 4567");
+  });
+});
+
+describe("portrait", () => {
+  it("saves a picked image that's in the vault", async () => {
+    await saveSettings({ portraitId: "img-1" });
+    expect(repo.upsertMany).toHaveBeenCalledWith({ portraitId: "img-1" });
+  });
+
+  it("refuses an image that's no longer in the vault, saving nothing", async () => {
+    await expect(saveSettings({ portraitId: "gone" })).rejects.toBeInstanceOf(ValidationError);
+    expect(repo.upsertMany).not.toHaveBeenCalled();
+  });
+
+  it("clears without a vault check", async () => {
+    await saveSettings({ portraitId: null });
+    expect(media.mediaExists).not.toHaveBeenCalled();
+    expect(repo.upsertMany).toHaveBeenCalledWith({ portraitId: null });
+  });
+
+  it("is the picked image, or null when none is set", async () => {
+    await expect(getPortrait()).resolves.toBeNull();
+    stored.rows.push({ key: "portraitId", value: "img-1" });
+    await expect(getPortrait()).resolves.toEqual({ src: "portrait.webp" });
   });
 });
 

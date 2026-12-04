@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { copyReader, initials } from "@/lib/copy";
+import { copyReader } from "@/lib/copy";
 import { getPageCopy } from "@/modules/content";
 import { PlainViewToggle } from "./plain-view-toggle";
 import { SiteNav, SiteNavList } from "./site-nav";
+import { SealMark } from "@/components/seal-mark";
 
 export async function SiteHeader() {
   const t = copyReader(await getPageCopy("global"));
@@ -16,9 +17,7 @@ export async function SiteHeader() {
           href="/"
           className="text-on-leather hover:text-on-leather flex min-h-11 items-center gap-3"
         >
-          <span className="wax-seal h-12 w-12 text-[15px]" aria-hidden="true">
-            {initials(name)}
-          </span>
+          <SealMark className="h-12 w-12" />
           <span className="flex flex-col leading-tight">
             <span className="font-display text-gold-thread text-lg font-bold tracking-wide">
               {name}

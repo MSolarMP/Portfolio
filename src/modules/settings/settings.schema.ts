@@ -12,6 +12,8 @@ export const settingsSchema = z.strictObject({
   openToWork: z.boolean(),
   /** What kind of work, e.g. "Full-time · remote or Gqeberha". */
   roleType: optionalText(80),
+  /** The home page portrait: a Media id from the vault (null shows the wax seal instead). */
+  portraitId: optionalText(40),
   githubUrl: optionalHttpsUrl(
     /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9-]+\/?$/i,
     "Use your GitHub profile address (https://github.com/…).",
@@ -52,6 +54,7 @@ type SettingKey = keyof Settings;
 export const SETTING_DEFAULTS: Settings = {
   openToWork: false,
   roleType: null,
+  portraitId: null,
   githubUrl: null,
   sourceUrl: null,
   linkedinUrl: null,
@@ -64,6 +67,7 @@ const stored = z
   .object({
     openToWork: z.boolean(),
     roleType: z.string().nullable(),
+    portraitId: z.string().nullable(),
     githubUrl: z.string().nullable(),
     sourceUrl: z.string().nullable(),
     linkedinUrl: z.string().nullable(),

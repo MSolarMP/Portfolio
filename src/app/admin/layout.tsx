@@ -5,6 +5,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { requireAdmin } from "@/modules/auth";
 import { AdminNav, NavList } from "./admin-nav";
 import { AdminSkeleton } from "./admin-skeleton";
+import { SealMark } from "@/components/seal-mark";
 
 export const metadata: Metadata = {
   title: { default: "The Archive", template: "%s · The Archive" },
@@ -25,9 +26,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           href="/admin"
           className="text-on-leather hover:text-on-leather flex items-center gap-3 px-2"
         >
-          <span className="wax-seal h-11 w-11 text-sm" aria-hidden="true">
-            MP
-          </span>
+          <SealMark className="h-11 w-11" />
           <span className="flex flex-col leading-tight">
             <span className="font-display text-gold-thread text-lg font-bold">The Archive</span>
             <span className="text-on-leather-muted text-sm">Content console</span>

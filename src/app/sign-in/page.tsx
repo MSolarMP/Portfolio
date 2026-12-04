@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { SignInForm } from "./sign-in-form";
+import { SealMark } from "@/components/seal-mark";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
@@ -16,9 +17,7 @@ export default function SignInPage() {
           ← Return to the ledger
         </Link>
         <div className="flex flex-col items-center gap-5 text-center">
-          <span className="wax-seal h-32 w-32 text-4xl sm:h-36 sm:w-36" aria-hidden="true">
-            MP
-          </span>
+          <SealMark className="h-32 w-32 sm:h-36 sm:w-36" />
           <h1 className="font-display text-on-leather text-4xl font-bold text-balance sm:text-5xl">
             The Gate
           </h1>

@@ -103,6 +103,11 @@ export function toPublicImage(
   };
 }
 
+/** One vault image ready for the public site, or null if it's gone or not READY. Callers cache. */
+export async function getPublicImage(id: string) {
+  return toPublicImage(await repo.findPublicImage(id));
+}
+
 /** True if `id` is an image in the vault. Used to check a picked cover/diagram still exists. */
 export function mediaExists(id: string) {
   return repo.exists(id);

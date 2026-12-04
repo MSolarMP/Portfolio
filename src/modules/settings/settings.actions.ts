@@ -17,7 +17,11 @@ export async function saveSettingsAction(input: unknown): Promise<ActionState> {
   await requireAdmin(PAGE);
   const parsed = settingsUpdateSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  await service.saveSettings(parsed.data);
+  try {
+    await service.saveSettings(parsed.data);
+  } catch (err) {
+    return fromServiceError(err);
+  }
   return success("Settings saved.");
 }
 

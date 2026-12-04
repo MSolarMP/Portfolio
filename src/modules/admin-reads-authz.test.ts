@@ -87,6 +87,9 @@ const PUBLIC_READS = new Set([
   "quests.getPublishedQuest",
   "settings.getPublicSettings",
   "settings.getCvDownload",
+  "settings.getPortrait",
+  // Vault images already sit in the public bucket; callers decide which one to show.
+  "media.getPublicImage",
   "side-quests.listPublishedSideQuests",
   "side-quests.getPublishedSideQuest",
   "skills.getSkills",

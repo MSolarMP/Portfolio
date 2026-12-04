@@ -7,6 +7,7 @@ export {
   deleteMedia,
   documentUrl,
   getMedia,
+  getPublicImage,
   listMedia,
   listMediaOptions,
   mediaExists,

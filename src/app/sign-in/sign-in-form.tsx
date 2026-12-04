@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { startTransition, useState, useTransition, ViewTransition, type FormEvent } from "react";
 import { safeNext } from "@/lib/safe-next";
 import { Turnstile, TURNSTILE_SITE_KEY } from "@/components/site/turnstile";
+import { SealMark } from "@/components/seal-mark";
 
 /**
  * POSTs to a Better Auth endpoint with a plain fetch, so the sign-in page ships no
@@ -76,9 +77,7 @@ export function SignInForm() {
     return (
       <ViewTransition enter="auto" exit="auto">
         <div className="ledger-card gem flex flex-col items-center gap-3 p-8 text-center">
-          <span className="wax-seal h-16 w-16 text-lg" aria-hidden="true">
-            MP
-          </span>
+          <SealMark className="h-16 w-16" />
           {/* Focus moves here so keyboard and screen-reader users land on the result. */}
           <h3
             ref={(el) => el?.focus()}

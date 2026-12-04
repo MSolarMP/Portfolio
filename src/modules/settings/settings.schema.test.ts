@@ -13,6 +13,7 @@ function parse(entries: Record<string, string | boolean>) {
   return settingsSchema.safeParse({
     openToWork: false,
     roleType: "",
+    portraitId: "",
     githubUrl: "",
     sourceUrl: "",
     linkedinUrl: "",
@@ -27,6 +28,7 @@ describe("settingsSchema", () => {
     expect(parse({ openToWork: true, roleType: " Full-time " }).data).toEqual({
       openToWork: true,
       roleType: "Full-time",
+      portraitId: null,
       githubUrl: null,
       sourceUrl: null,
       linkedinUrl: null,

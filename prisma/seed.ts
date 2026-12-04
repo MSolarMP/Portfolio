@@ -85,7 +85,7 @@ const blocks: { key: string; page: string; label: string; text: string; type?: B
     key: "home.raven.body",
     page: "home",
     label: "Raven CTA body",
-    text: "Open to [ROLE TYPE] roles. Your message reaches my inbox and my phone within minutes.",
+    text: "Open to full-time roles, remote or in Gqeberha. Your message reaches my inbox and my phone within minutes.",
   },
   { key: "home.raven.cta", page: "home", label: "Raven CTA button", text: "Write a message" },
   {

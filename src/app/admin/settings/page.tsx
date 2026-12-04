@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ContentSkeleton } from "@/components/admin/content-skeleton";
 import { PageHeader } from "@/components/admin/page-header";
+import { listMediaOptions } from "@/modules/media";
 import { getCvDownload, getCvFile, getSettings } from "@/modules/settings";
 import { CvForm } from "./cv-form";
 import { SettingsForm } from "./settings-form";
@@ -25,12 +26,14 @@ export default function SettingsAdmin() {
 }
 
 async function Form() {
-  const s = await getSettings();
+  const [s, media] = await Promise.all([getSettings(), listMediaOptions()]);
   return (
     <SettingsForm
+      media={media}
       initial={{
         openToWork: s.openToWork,
         roleType: s.roleType ?? "",
+        portraitId: s.portraitId ?? "",
         githubUrl: s.githubUrl ?? "",
         sourceUrl: s.sourceUrl ?? "",
         linkedinUrl: s.linkedinUrl ?? "",

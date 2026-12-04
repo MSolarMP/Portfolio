@@ -40,6 +40,22 @@ export function findReadyImages() {
   });
 }
 
+/** One image with the columns `toPublicImage()` needs, or null. */
+export function findPublicImage(id: string) {
+  return db.media.findUnique({
+    where: { id },
+    select: {
+      state: true,
+      variants: true,
+      width: true,
+      height: true,
+      alt: true,
+      caption: true,
+      blurData: true,
+    },
+  });
+}
+
 export async function exists(id: string) {
   return (await db.media.count({ where: { id } })) > 0;
 }

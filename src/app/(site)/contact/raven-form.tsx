@@ -8,6 +8,7 @@ import {
   type RavenPurpose,
 } from "@/modules/messages/messages.schema";
 import { sendRavenAction } from "@/modules/messages/messages.actions";
+import { SealMark } from "@/components/seal-mark";
 
 type Values = { name: string; email: string; company: string; purpose: RavenPurpose; body: string };
 const blank: Values = { name: "", email: "", company: "", purpose: "role", body: "" };
@@ -72,9 +73,7 @@ export function RavenForm({
           role="status"
           className="ledger-card gem flex flex-col items-center gap-4 px-6 py-12 text-center sm:px-11"
         >
-          <span className="wax-seal animate-stamp h-28 w-28 text-3xl" aria-hidden="true">
-            MP
-          </span>
+          <SealMark className="animate-stamp h-28 w-28" />
           {/* Focus moves here so keyboard and screen-reader users land on the result. */}
           <h2 ref={(el) => el?.focus()} tabIndex={-1} className="font-display text-3xl font-bold">
             {sentTitle}
@@ -225,9 +224,7 @@ export function RavenForm({
             disabled={pending}
             className="bg-leather text-on-leather border-leather-dark font-display hover:bg-leather-dark inline-flex min-h-16 items-center gap-3.5 border py-0 pr-7 pl-2 font-bold tracking-widest disabled:cursor-wait"
           >
-            <span className="wax-seal h-12.5 w-12.5 text-sm" aria-hidden="true">
-              MP
-            </span>
+            <SealMark className="h-12.5 w-12.5" />
             {pending ? "Sealing…" : "Seal & send"}
           </button>
         </div>

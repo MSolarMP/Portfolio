@@ -1,13 +1,16 @@
 "use client";
 
 import { FormField, fieldClass } from "@/components/admin/form-field";
+import { MediaPicker } from "@/components/admin/media-picker";
 import { useEditorForm } from "@/components/admin/use-editor-form";
 import { SaveBar } from "@/components/admin/save-bar";
+import type { MediaOption } from "@/modules/media";
 import { saveSettingsAction } from "@/modules/settings/settings.actions";
 
 type Values = {
   openToWork: boolean;
   roleType: string;
+  portraitId: string;
   githubUrl: string;
   sourceUrl: string;
   linkedinUrl: string;
@@ -27,7 +30,7 @@ const trim = (v: Values): Values => ({
 
 const card = "bg-vellum border-rule flex flex-col gap-4 rounded border px-4 py-5 sm:px-5";
 
-export function SettingsForm({ initial }: { initial: Values }) {
+export function SettingsForm({ initial, media }: { initial: Values; media: MediaOption[] }) {
   const { values, set, dirty, state, formAction, pending, errors, revert } = useEditorForm<Values>({
     initial,
     normalise: trim,
@@ -64,6 +67,19 @@ export function SettingsForm({ initial }: { initial: Values }) {
             />
           )}
         </FormField>
+      </section>
+
+      <section className={card}>
+        <h2 className="label-caps">Portrait</h2>
+        <MediaPicker
+          name="portraitId"
+          label="Home page portrait"
+          hint="Upload it in Media first (a tall image works best; it fills the frame). Set its alt text there. Leave empty to show the wax seal."
+          error={errors.portraitId}
+          options={media}
+          value={values.portraitId}
+          onChange={(id) => set("portraitId", id)}
+        />
       </section>
 
       <section className={card}>

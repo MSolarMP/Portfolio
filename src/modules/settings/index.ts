@@ -5,6 +5,7 @@
 export {
   getCvDownload,
   getCvFile,
+  getPortrait,
   getPublicSettings,
   getSettings,
   hasPhone,

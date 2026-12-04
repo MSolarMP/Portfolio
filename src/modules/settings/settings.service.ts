@@ -6,7 +6,13 @@ import { tags } from "@/lib/cache-tags";
 import { HumanCheckError, RateLimitedError, UnavailableError, ValidationError } from "@/lib/errors";
 import { allow, limits, retryMessage } from "@/lib/ratelimit";
 import { turnstileConfigured, verifyTurnstile } from "@/lib/turnstile";
-import { documentUrl, removeDocument, storeDocument } from "@/modules/media";
+import {
+  documentUrl,
+  getPublicImage,
+  mediaExists,
+  removeDocument,
+  storeDocument,
+} from "@/modules/media";
 import * as repo from "./settings.repository";
 import {
   CV_KEY,
@@ -42,8 +48,25 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 
 /** Saves the given settings (others keep their value) and refreshes the pages that show them. */
 export async function saveSettings(values: Partial<Settings>) {
+  if (values.portraitId && !(await mediaExists(values.portraitId))) {
+    throw new ValidationError({
+      portraitId: "That image is no longer in the vault. Pick another.",
+    });
+  }
   await repo.upsertMany(values);
   invalidate(tags.settings);
+}
+
+/**
+ * Public: the home page portrait, or null (the page then shows the wax seal). Tagged
+ * `media` too, so editing the image's alt text or deleting it updates the page.
+ */
+export async function getPortrait() {
+  "use cache";
+  cacheLife("max");
+  cacheTag(tags.settings, tags.media);
+  const { portraitId } = await readAll();
+  return portraitId ? getPublicImage(portraitId) : null;
 }
 
 /** Public: whether the Contact page should offer "Reveal my number" (never the number itself). */
