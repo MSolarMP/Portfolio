@@ -195,12 +195,12 @@ model Media {
 
 /// Case studies (client) and personal projects.
 model Quest {
-  id          String    @id @default(cuid())
-  slug        String    @unique
-  title       String /// themed title, e.g. "The Great Migration"
+  id          String            @id @default(cuid())
+  slug        String            @unique
+  title       String /// the project's name, e.g. "Time 2 Read"
   client      String?
-  kind        QuestKind @default(CLIENT)
-  rarity      Rarity    @default(EPIC)
+  kind        QuestKind         @default(CLIENT)
+  rarity      Rarity            @default(EPIC)
   role        String?
   summary     String
   briefing    Json?
@@ -212,20 +212,20 @@ model Quest {
   loot        Json?
   stack       String[]
   diagramId   String?
-  diagram     Media?    @relation("QuestDiagram", fields: [diagramId], references: [id], onDelete: SetNull)
+  diagram     Media?            @relation("QuestDiagram", fields: [diagramId], references: [id], onDelete: SetNull)
   /// One short screen recording (a VIDEO media row), shown at the top of the case study.
   videoId     String?
-  video       Media?    @relation("QuestVideo", fields: [videoId], references: [id], onDelete: SetNull)
+  video       Media?            @relation("QuestVideo", fields: [videoId], references: [id], onDelete: SetNull)
   screenshots QuestScreenshot[]
   repoUrl     String?
   liveUrl     String?
-  featured    Boolean   @default(false)
-  status      Status    @default(DRAFT)
-  order       Int       @default(0)
+  featured    Boolean           @default(false)
+  status      Status            @default(DRAFT)
+  order       Int               @default(0)
   chapterId   String?
-  chapter     Chapter?  @relation(fields: [chapterId], references: [id], onDelete: SetNull)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  chapter     Chapter?          @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
 
   @@index([diagramId])
   @@index([videoId])

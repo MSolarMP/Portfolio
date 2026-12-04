@@ -714,10 +714,11 @@ const skills: Record<string, string[]> = {
 };
 
 // ── Quests (drafts — fill in the tale in the admin) ─────────
+// Each quest is titled after its project; the title and client match.
 const quests = [
   {
-    slug: "the-great-migration",
-    title: "The Great Migration",
+    slug: "graphene-economics",
+    title: "Graphene Economics",
     client: "Graphene Economics",
     rarity: "LEGENDARY" as const,
     role: "Lead on the web rebuild",
@@ -729,8 +730,8 @@ const quests = [
     order: 0,
   },
   {
-    slug: "the-scribe-familiar",
-    title: "The Scribe Familiar",
+    slug: "jabari-autism-play-tools",
+    title: "Jabari Autism Play Tools",
     client: "Jabari Autism Play Tools",
     rarity: "EPIC" as const,
     role: "Backend engineer",
@@ -742,8 +743,8 @@ const quests = [
     order: 1,
   },
   {
-    slug: "the-raven-roost",
-    title: "The Raven Roost",
+    slug: "fantasygo",
+    title: "FantasyGo",
     client: "FantasyGo",
     rarity: "EPIC" as const,
     role: "Software engineer",
@@ -755,8 +756,8 @@ const quests = [
     order: 2,
   },
   {
-    slug: "the-lone-herald",
-    title: "The Lone Herald",
+    slug: "prosperly",
+    title: "Prosperly",
     client: "Prosperly",
     rarity: "EPIC" as const,
     role: "Sole developer",
@@ -779,8 +780,8 @@ const paragraph = (text: string) => ({
 // The other sections, video and screenshots are added in the admin.
 const avocadoQuests = [
   {
-    slug: "the-innkeepers-rebuild",
-    title: "The Innkeeper's Rebuild",
+    slug: "operto",
+    title: "Operto",
     client: "Operto",
     rarity: "RARE" as const,
     role: "Frontend developer",
@@ -792,8 +793,8 @@ const avocadoQuests = [
     order: 4,
   },
   {
-    slug: "the-lightning-ledger",
-    title: "The Lightning Ledger",
+    slug: "wall-e",
+    title: "Wall-E",
     client: "Wall-E",
     rarity: "RARE" as const,
     role: "Backend developer",
@@ -805,8 +806,8 @@ const avocadoQuests = [
     order: 5,
   },
   {
-    slug: "the-guild-taskboard",
-    title: "The Guild Taskboard",
+    slug: "elyvate",
+    title: "Elyvate",
     client: "Elyvate",
     rarity: "RARE" as const,
     role: "Frontend developer",
@@ -818,8 +819,8 @@ const avocadoQuests = [
     order: 6,
   },
   {
-    slug: "the-spellbook-primer",
-    title: "The Spellbook Primer",
+    slug: "time-2-read",
+    title: "Time 2 Read",
     client: "Time 2 Read",
     rarity: "EPIC" as const,
     role: "Full stack developer",
@@ -831,8 +832,8 @@ const avocadoQuests = [
     order: 7,
   },
   {
-    slug: "the-trial-of-numbers",
-    title: "The Trial of Numbers",
+    slug: "mobi-tutor",
+    title: "Mobi Tutor",
     client: "Mobi Tutor",
     rarity: "RARE" as const,
     role: "Frontend and backend developer",

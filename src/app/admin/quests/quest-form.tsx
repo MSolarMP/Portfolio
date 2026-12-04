@@ -149,11 +149,7 @@ export function QuestForm({
       <section className={card}>
         <h2 className="label-caps">Basics</h2>
 
-        <FormField
-          label="Title"
-          error={errors.title}
-          hint="The themed name, e.g. The Great Migration."
-        >
+        <FormField label="Title" error={errors.title} hint="The project's name, e.g. Time 2 Read.">
           {(field) => (
             <input
               {...field}

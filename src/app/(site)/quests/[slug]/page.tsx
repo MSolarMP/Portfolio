@@ -178,7 +178,9 @@ function QuestHeader({ quest }: { quest: QuestPublic }) {
         <div className="flex min-w-0 flex-[1_1_400px] flex-col gap-1.5">
           <span className="label-caps">
             <span className="sr-only">{r.label} quest · </span>
-            {[QUEST_KIND[quest.kind], quest.client].filter(Boolean).join(" · ")}
+            {[QUEST_KIND[quest.kind], quest.client !== quest.title && quest.client]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
           <h1
             id="quest-title"

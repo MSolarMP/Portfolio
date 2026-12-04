@@ -25,7 +25,9 @@ export function QuestCard({
       )}
       <div className="flex items-center justify-between gap-3">
         <span className="label-caps">
-          {[quest.client, QUEST_KIND[quest.kind]].filter(Boolean).join(" · ")}
+          {[quest.client !== quest.title && quest.client, QUEST_KIND[quest.kind]]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <span
           className={`wax-seal h-13.5 w-13.5 text-[10px] tracking-wider ${r.className}`}
