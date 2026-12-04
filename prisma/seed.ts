@@ -597,22 +597,35 @@ const blocks: { key: string; page: string; label: string; text: string; type?: B
 // ── Experience ──────────────────────────────────────────────
 const chapters = [
   {
+    id: "chapter-4",
+    numeral: "IV",
+    role: "Consultant",
+    company: "Hadeda · Freelance",
+    location: "Remote",
+    startDate: new Date("2026-11-01"),
+    endDate: null,
+    summary: "Freelance software consultant.",
+    bullets: [],
+    stack: [],
+    order: 0,
+  },
+  {
     id: "chapter-3",
     numeral: "III",
     role: "Software Engineer",
     company: "FantasyGo (Tsogo Sun)",
-    location: "Remote, Gqeberha",
+    location: "Remote",
     startDate: new Date("2026-08-01"),
-    endDate: null,
+    endDate: new Date("2026-11-01"),
     summary: "Frontend, backend and Retool admin features for a fantasy sports platform.",
     bullets: [
-      "Build frontend, backend and admin features in a small team, with responsive Next.js and Tailwind CSS pages",
-      "Build Retool admin tools that let the operations team create and manage customer events without developer help",
-      "Integrated SMS Portal for player notifications and maintain the queue that controls send timing and system load",
-      "Own the features I ship, including tracking down and fixing production issues",
+      "Built frontend, backend and admin features in a small team, with responsive Next.js and Tailwind CSS pages",
+      "Built Retool admin tools that let the operations team create and manage customer events without developer help",
+      "Integrated SMS Portal for player notifications and maintained the queue that controls send timing and system load",
+      "Owned the features I shipped, including tracking down and fixing production issues",
     ],
     stack: ["Next.js", "Tailwind CSS", "Retool", "SMS Portal"],
-    order: 0,
+    order: 1,
   },
   {
     id: "chapter-2",
@@ -631,7 +644,7 @@ const chapters = [
       "Total Expert: maintained a React Native app on iOS and Android",
     ],
     stack: ["AngularJS", "C#", "EF Core", "SQL Server", "Python", "React Native"],
-    order: 1,
+    order: 2,
   },
   {
     id: "chapter-1",
@@ -651,7 +664,7 @@ const chapters = [
       "Led a small frontend team through a deadline push",
     ],
     stack: ["React", "Node.js", "Express", "Android", "Unity", "Laravel"],
-    order: 2,
+    order: 3,
   },
 ];
 
