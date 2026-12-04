@@ -18,15 +18,21 @@ const repo = vi.hoisted(() => ({
   allIds: vi.fn(async () => ["a", "b", "c"]),
   setOrder: vi.fn(async () => {}),
 }));
-const links = vi.hoisted(() => ({ chapter: true, media: true }));
+const links = vi.hoisted(() => ({
+  chapter: true,
+  media: true,
+  /** Media ids that are gone, for checks of one file among several. */
+  missing: new Set<string>(),
+}));
 const revalidateTag = vi.hoisted(() => vi.fn());
 
 vi.mock("./quests.repository", () => repo);
 vi.mock("@/modules/auth", () => ({ requireAdmin: vi.fn() }));
 vi.mock("@/modules/chronicle", () => ({ chapterExists: vi.fn(async () => links.chapter) }));
 vi.mock("@/modules/media", () => ({
-  mediaExists: vi.fn(async () => links.media),
+  mediaExists: vi.fn(async (id: string) => links.media && !links.missing.has(id)),
   toPublicImage: vi.fn(() => null),
+  toPublicVideo: vi.fn(() => null),
 }));
 vi.mock("next/cache", () => ({ revalidateTag, cacheLife: () => {}, cacheTag: () => {} }));
 
@@ -37,6 +43,8 @@ const input = (over: Partial<QuestInput> = {}) =>
     slug: "graphene",
     chapterId: null,
     diagramId: null,
+    videoId: null,
+    screenshotIds: [],
     ...over,
   }) as QuestInput;
 const tagsRefreshed = () => revalidateTag.mock.calls.map(([tag]) => tag);
@@ -45,6 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   links.chapter = true;
   links.media = true;
+  links.missing.clear();
 });
 
 describe("quest service", () => {
@@ -61,6 +70,29 @@ describe("quest service", () => {
     expect(err).toBeInstanceOf(ValidationError);
     expect(Object.keys(err.errors)).toEqual(["chapterId", "diagramId"]);
     expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a video or a screenshot that's no longer in the vault", async () => {
+    links.missing.add("vid").add("shot-2");
+    const err = await createQuest(
+      input({ videoId: "vid", screenshotIds: ["shot-1", "shot-2"] }),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect(Object.keys(err.errors)).toEqual(["videoId", "screenshotIds"]);
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it("checks the video is a video and each screenshot an image", async () => {
+    const { mediaExists } = await import("@/modules/media");
+    await createQuest(input({ videoId: "vid", screenshotIds: ["shot-1"] }));
+    expect(mediaExists).toHaveBeenCalledWith("vid", "VIDEO");
+    expect(mediaExists).toHaveBeenCalledWith("shot-1", "IMAGE");
+  });
+
+  it("names the video field when the video is deleted between the check and the write", async () => {
+    repo.update.mockRejectedValueOnce(new MissingReferenceError("Quest_videoId_fkey (index)"));
+    const err = await updateQuest("q1", input({ videoId: "vid" })).catch((e) => e);
+    expect(err.errors).toHaveProperty("videoId");
   });
 
   it("turns a duplicate slug into a conflict on the slug field", async () => {

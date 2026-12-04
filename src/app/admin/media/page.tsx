@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { formatBytes } from "@/lib/format";
 import { listMedia } from "@/modules/media";
 import { UploadForm } from "./upload-form";
+import { VideoUploadForm } from "./video-upload-form";
 
 export const metadata: Metadata = { title: "Media vault" };
 
@@ -16,10 +17,11 @@ export default function MediaVault() {
       <PageHeader
         eyebrow="Content"
         title="Media vault"
-        description="Images for the site: your profile photo, project screenshots, diagrams and covers. Each upload is resized to AVIF and WebP; the original stays private."
+        description="Images and short videos for the site: your profile photo, project screenshots, diagrams, covers and quest screen recordings. Images are resized to AVIF and WebP and the original stays private; videos are served as uploaded."
       />
 
       <UploadForm />
+      <VideoUploadForm />
 
       <Suspense fallback={<ContentSkeleton label="Loading images…" />}>
         <Grid />
@@ -34,7 +36,7 @@ async function Grid() {
   if (items.length === 0) {
     return (
       <p className="bg-vellum border-rule rounded border px-5 py-4">
-        The vault is empty. Upload your first image above.
+        The vault is empty. Upload your first image or video above.
       </p>
     );
   }
@@ -42,7 +44,7 @@ async function Grid() {
   return (
     <section aria-labelledby="vault-title" className="flex flex-col gap-3">
       <h2 id="vault-title" className="label-caps">
-        All images <span className="text-ink-faded">· {items.length}</span>
+        All files <span className="text-ink-faded">· {items.length}</span>
       </h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
         {items.map((m) => (
@@ -56,6 +58,21 @@ async function Grid() {
                 // The blurred preview shows until the thumbnail arrives.
                 style={m.blurData ? { backgroundImage: `url(${m.blurData})` } : undefined}
               >
+                {m.videoUrl && (
+                  <video
+                    src={`${m.videoUrl}#t=0.1`}
+                    preload="metadata"
+                    muted
+                    playsInline
+                    aria-hidden="true"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                )}
+                {m.kind === "VIDEO" && (
+                  <span className="bg-leather text-on-leather absolute top-2 left-2 rounded px-1.5 py-0.5 text-xs font-bold">
+                    Video
+                  </span>
+                )}
                 {m.thumbUrl && (
                   <Image
                     src={m.thumbUrl}
@@ -71,8 +88,14 @@ async function Grid() {
               <span className="flex flex-col gap-0.5 px-3 py-2 text-sm">
                 <span className="truncate font-bold">{m.filename}</span>
                 <span className="text-ink-faded tabular-nums">
-                  {m.width}×{m.height} · {m.bytes ? formatBytes(m.bytes) : "—"}
+                  {m.width && m.height ? `${m.width}×${m.height} · ` : ""}
+                  {m.bytes ? formatBytes(m.bytes) : "—"}
                 </span>
+                {m.state !== "READY" && (
+                  <span className="text-oxblood text-xs font-bold">
+                    Upload didn&apos;t finish: open it to delete
+                  </span>
+                )}
                 {!m.alt && <span className="text-oxblood text-xs font-bold">Needs alt text</span>}
               </span>
             </Link>

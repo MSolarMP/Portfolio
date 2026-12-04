@@ -5,12 +5,18 @@ import { FormField, fieldClass } from "@/components/admin/form-field";
 import { createdState, useEditorForm } from "@/components/admin/use-editor-form";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { SaveBar } from "@/components/admin/save-bar";
+import { MediaListPicker } from "@/components/admin/media-list-picker";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { VisibilityFields } from "@/components/admin/visibility-fields";
 import type { QuestKind, Rarity, Status } from "@/generated/prisma/enums";
 import { type RichDoc, richTextKey } from "@/lib/rich-text";
 import { parseStack, slugify, STACK_MAX } from "@/lib/validation/fields";
-import { QUEST_SECTIONS, type QuestSection, SUMMARY_MAX } from "@/modules/quests/quests.schema";
+import {
+  QUEST_SECTIONS,
+  type QuestSection,
+  SCREENSHOTS_MAX,
+  SUMMARY_MAX,
+} from "@/modules/quests/quests.schema";
 import type { MediaOption } from "@/modules/media";
 import { createQuestAction, updateQuestAction } from "@/modules/quests/quests.actions";
 import { KIND_LABELS, RARITY_LABELS } from "./labels";
@@ -30,6 +36,10 @@ export type Values = {
   chapterId: string;
   /** Media id of the architecture diagram, "" for none. */
   diagramId: string;
+  /** Media id of the short screen recording, "" for none. */
+  videoId: string;
+  /** Media ids of the screenshots, in display order. */
+  screenshotIds: string[];
   /** Each section's Tiptap JSON as a string, "" when empty. */
   sections: Record<QuestSection, string>;
   status: Status;
@@ -51,6 +61,8 @@ export const blankValues: Values = {
   liveUrl: "",
   chapterId: "",
   diagramId: "",
+  videoId: "",
+  screenshotIds: [],
   sections: Object.fromEntries(QUEST_SECTIONS.map((s) => [s.key, ""])) as Values["sections"],
   status: "DRAFT",
   featured: false,
@@ -80,6 +92,7 @@ function toBody(v: Values) {
   return {
     ...rest,
     diagramId: rest.diagramId || null,
+    videoId: rest.videoId || null,
     ...Object.fromEntries(
       QUEST_SECTIONS.map((s) => [
         s.key,
@@ -97,13 +110,16 @@ export function QuestForm({
   initial,
   chapters,
   media,
+  videos,
   justCreated = false,
 }: {
   id?: string;
   initial: Values;
   chapters: ChapterOption[];
-  /** Vault images to pick the diagram from. */
+  /** Vault images to pick the diagram and screenshots from. */
   media: MediaOption[];
+  /** Vault videos to pick the screen recording from. */
+  videos: MediaOption[];
   justCreated?: boolean;
 }) {
   const {
@@ -336,6 +352,36 @@ export function QuestForm({
             )}
           </FormField>
         </div>
+      </section>
+
+      <section className={card}>
+        <div>
+          <h2 className="label-caps">Video and screenshots</h2>
+          <p className="text-ink-faded text-sm">
+            Shown near the top of the case study. The first screenshot is also the quest&apos;s card
+            image (the diagram is used when there are none).
+          </p>
+        </div>
+        <MediaPicker
+          name="videoId"
+          kind="video"
+          label="Video"
+          hint="One short screen recording of the product in use. Upload it in the Media vault first."
+          error={errors.videoId}
+          options={videos}
+          value={values.videoId}
+          onChange={(videoId) => set("videoId", videoId)}
+        />
+        <MediaListPicker
+          name="screenshotIds"
+          label="Screenshots"
+          hint="Shown in this order. Give each one alt text and a caption in the Media vault."
+          error={errors.screenshotIds}
+          options={media}
+          value={values.screenshotIds}
+          onChange={(ids) => set("screenshotIds", ids)}
+          max={SCREENSHOTS_MAX}
+        />
       </section>
 
       <section className={card}>

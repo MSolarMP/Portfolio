@@ -185,8 +185,10 @@ model Media {
   createdAt DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt DateTime   @updatedAt @db.Timestamptz(3)
 
-  coverOf   Interest[] @relation("InterestCover")
-  diagramOf Quest[]    @relation("QuestDiagram")
+  coverOf      Interest[]        @relation("InterestCover")
+  diagramOf    Quest[]           @relation("QuestDiagram")
+  videoOf      Quest[]           @relation("QuestVideo")
+  screenshotOf QuestScreenshot[]
 
   @@index([state])
 }
@@ -211,6 +213,10 @@ model Quest {
   stack       String[]
   diagramId   String?
   diagram     Media?    @relation("QuestDiagram", fields: [diagramId], references: [id], onDelete: SetNull)
+  /// One short screen recording (a VIDEO media row), shown at the top of the case study.
+  videoId     String?
+  video       Media?    @relation("QuestVideo", fields: [videoId], references: [id], onDelete: SetNull)
+  screenshots QuestScreenshot[]
   repoUrl     String?
   liveUrl     String?
   featured    Boolean   @default(false)
@@ -222,8 +228,21 @@ model Quest {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
   @@index([diagramId])
+  @@index([videoId])
   @@index([chapterId])
   @@index([status, order])
+}
+
+/// A quest's screenshots, in display order. Deleting the quest or the image removes the link.
+model QuestScreenshot {
+  questId String
+  quest   Quest  @relation(fields: [questId], references: [id], onDelete: Cascade)
+  mediaId String
+  media   Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  order   Int
+
+  @@id([questId, mediaId])
+  @@index([mediaId])
 }
 
 /// Experience entries ("The Chronicle").

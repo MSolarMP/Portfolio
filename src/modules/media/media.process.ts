@@ -29,6 +29,25 @@ export class ImageTooLargeError extends Error {}
 
 const INPUT_FORMATS = { jpeg: "jpeg", png: "png", webp: "webp", heif: "avif" } as const;
 
+/**
+ * What a video file really is, from its first bytes (not its name or the browser's word):
+ * MP4/MOV have "ftyp" at byte 4, WebM starts with the EBML magic number. Null for anything else.
+ */
+export function sniffVideo(head: Uint8Array): "mp4" | "webm" | null {
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  if (head.length >= 12 && ascii(4, 8) === "ftyp") return "mp4";
+  if (
+    head.length >= 4 &&
+    head[0] === 0x1a &&
+    head[1] === 0x45 &&
+    head[2] === 0xdf &&
+    head[3] === 0xa3
+  ) {
+    return "webm";
+  }
+  return null;
+}
+
 /** The widths to make for an image `width` pixels wide: the standard ones below it, plus its own size up to 1920. */
 export function variantWidths(width: number): number[] {
   const largest = Math.min(width, VARIANT_WIDTHS[VARIANT_WIDTHS.length - 1]);

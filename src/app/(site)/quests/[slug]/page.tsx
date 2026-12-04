@@ -32,7 +32,11 @@ export async function generateMetadata({ params }: PageProps<"/quests/[slug]">):
   };
 }
 
-/** One case study: briefing → problem → constraints → approach → boss fight → outcome → loot. */
+/**
+ * One case study, filled into the same skeleton for every quest: header → video →
+ * briefing → problem → constraints → approach (+ diagram, screenshots) → boss fight →
+ * outcome → loot. Empty sections and missing media are left out.
+ */
 export default async function QuestPage({ params }: PageProps<"/quests/[slug]">) {
   const quest = await orNull(getPublishedQuest((await params).slug));
   if (!quest) notFound();
@@ -41,32 +45,41 @@ export default async function QuestPage({ params }: PageProps<"/quests/[slug]">)
     .filter((s) => s.doc)
     .map((s, i) => ({ ...s, numeral: toRoman(i + 1), id: s.key.toLowerCase() }));
   const hasApproach = sections.some((s) => s.key === "approach");
+  const hasShots = quest.screenshots.length > 0;
+  // Screenshots follow the approach; with no approach they come after the last section.
+  const shotsAfter = hasApproach ? "approach" : sections.at(-1)?.key;
+  const contents = sections.flatMap((s) => [
+    { href: `#${s.id}`, label: `${s.numeral} · ${s.title}` },
+    ...(hasShots && s.key === shotsAfter ? [{ href: "#screenshots", label: "Screenshots" }] : []),
+  ]);
+  if (quest.video) contents.unshift({ href: "#in-action", label: "In action" });
 
   return (
     <>
       <QuestHeader quest={quest} />
 
       <div className={`${wrap} flex flex-wrap items-start gap-12 pb-20`}>
-        {sections.length > 1 && (
+        {contents.length > 1 && (
           <nav
             aria-label="On this page"
             className="hidden flex-[1_1_200px] flex-col gap-0.5 lg:sticky lg:top-6 lg:flex"
           >
             <span className="label-caps pb-2">Contents</span>
-            {sections.map((s) => (
+            {contents.map((c) => (
               <a
-                key={s.id}
-                href={`#${s.id}`}
+                key={c.href}
+                href={c.href}
                 className="border-rule text-leather hover:border-oxblood hover:text-oxblood flex min-h-11 items-center border-l-2 pl-3.5 font-sans text-[15px] no-underline"
               >
-                {s.numeral} · {s.title}
+                {c.label}
               </a>
             ))}
           </nav>
         )}
 
         <article className="flex min-w-0 flex-[999_1_640px] flex-col gap-11 text-[1.1875rem] leading-relaxed">
-          {sections.map((s, i) =>
+          {quest.video && <InAction video={quest.video} />}
+          {sections.flatMap((s, i) => [
             s.key === "bossFight" ? (
               <section
                 key={s.id}
@@ -102,8 +115,12 @@ export default async function QuestPage({ params }: PageProps<"/quests/[slug]">)
                 {s.key === "approach" && <Diagram quest={quest} />}
               </section>
             ),
-          )}
+            hasShots && s.key === shotsAfter && (
+              <Screenshots key="screenshots" images={quest.screenshots} />
+            ),
+          ])}
           {!hasApproach && <Diagram quest={quest} />}
+          {hasShots && !shotsAfter && <Screenshots images={quest.screenshots} />}
           <MoreQuests quest={quest} />
         </article>
       </div>
@@ -182,6 +199,77 @@ function QuestHeader({ quest }: { quest: QuestPublic }) {
           ))}
         </dl>
       )}
+    </section>
+  );
+}
+
+/** The quest's short screen recording. Never autoplays; the visitor presses play. */
+function InAction({ video }: { video: NonNullable<QuestPublic["video"]> }) {
+  return (
+    <section
+      id="in-action"
+      aria-labelledby="in-action-h"
+      className="flex scroll-mt-6 flex-col gap-3"
+    >
+      <h2 id="in-action-h" className="label-caps">
+        In action
+      </h2>
+      <figure className="ledger-card gem flex flex-col gap-2.5 p-3 sm:p-4">
+        <video
+          // "#t=0.1" makes browsers (Safari too) show the first frame before play.
+          src={`${video.src}#t=0.1`}
+          controls
+          preload="metadata"
+          playsInline
+          width={video.width ?? undefined}
+          height={video.height ?? undefined}
+          aria-label={video.alt || undefined}
+          className="bg-leather h-auto w-full"
+        >
+          <a href={video.src}>Download the video</a>
+        </video>
+        {video.caption && (
+          <figcaption className="text-ink-faded text-center font-sans text-[15px]">
+            {video.caption}
+          </figcaption>
+        )}
+      </figure>
+    </section>
+  );
+}
+
+/** Screenshots in a grid; each opens full size in a new tab. */
+function Screenshots({ images }: { images: QuestPublic["screenshots"] }) {
+  return (
+    <section
+      id="screenshots"
+      aria-labelledby="screenshots-h"
+      className="flex scroll-mt-6 flex-col gap-4"
+    >
+      <h2 id="screenshots-h" className="font-display text-3xl leading-tight font-bold">
+        Screenshots
+      </h2>
+      <ul className="grid gap-5 sm:grid-cols-2">
+        {images.map((image, i) => (
+          <li key={image.src} className={images.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""}>
+            <figure className="ledger-card flex h-full flex-col gap-2 p-2.5">
+              <a href={image.src} target="_blank" rel="noreferrer" className="block">
+                <SiteImage
+                  image={image}
+                  sizes="(min-width: 1200px) 820px, (min-width: 640px) 50vw, 100vw"
+                  className="bg-aged h-auto w-full"
+                />
+                <span className="sr-only"> (opens full size in a new tab)</span>
+              </a>
+              {image.caption && (
+                <figcaption className="text-ink-faded px-1 font-sans text-[15px]">
+                  {image.caption}
+                </figcaption>
+              )}
+            </figure>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

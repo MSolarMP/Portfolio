@@ -769,6 +769,82 @@ const quests = [
   },
 ];
 
+/** A one-paragraph Tiptap document, for a seeded case-study section. */
+const paragraph = (text: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+});
+
+// Avocado Chocolate (chapter I): starter case studies with the briefing filled in.
+// The other sections, video and screenshots are added in the admin.
+const avocadoQuests = [
+  {
+    slug: "the-innkeepers-rebuild",
+    title: "The Innkeeper's Rebuild",
+    client: "Operto",
+    rarity: "RARE" as const,
+    role: "Frontend developer",
+    summary:
+      "Rebuilt an outdated B&B booking website for a Canadian client with a React frontend and a Node.js and Express backend.",
+    briefing:
+      "Operto, a Canadian client, had an old B&B website that needed modern design, languages and coding practices. I worked on the frontend as the site was rebuilt with a React frontend and a Node.js and Express backend.",
+    stack: ["React", "Node.js", "Express"],
+    order: 4,
+  },
+  {
+    slug: "the-lightning-ledger",
+    title: "The Lightning Ledger",
+    client: "Wall-E",
+    rarity: "RARE" as const,
+    role: "Backend developer",
+    summary:
+      "Backend for a German platform where people buy and manage their EV charging boxes and use the energy data to claim tax back.",
+    briefing:
+      "Wall-E is a German web platform where users buy and manage their charging boxes and track their energy consumption. The data the platform collects lets users claim tax back. I worked on the backend.",
+    stack: [],
+    order: 5,
+  },
+  {
+    slug: "the-guild-taskboard",
+    title: "The Guild Taskboard",
+    client: "Elyvate",
+    rarity: "RARE" as const,
+    role: "Frontend developer",
+    summary:
+      "Frontend for a German web app where teams manage their projects and assign tasks to team members and employees.",
+    briefing:
+      "Elyvate, a German client, needed a web system for managing projects and allocating tasks to team members and employees. I worked on the frontend.",
+    stack: [],
+    order: 6,
+  },
+  {
+    slug: "the-spellbook-primer",
+    title: "The Spellbook Primer",
+    client: "Time 2 Read",
+    rarity: "EPIC" as const,
+    role: "Full stack developer",
+    summary:
+      "Maintained and extended a South African mobile game that teaches children to read and spell, built with Unity, C# and Laravel.",
+    briefing:
+      "Time 2 Read is a South African mobile game that teaches children how to read and spell. As a full stack developer I maintained the game and built new features across the Unity and C# client and the PHP Laravel backend.",
+    stack: ["Unity", "C#", "PHP", "Laravel"],
+    order: 7,
+  },
+  {
+    slug: "the-trial-of-numbers",
+    title: "The Trial of Numbers",
+    client: "Mobi Tutor",
+    rarity: "RARE" as const,
+    role: "Frontend and backend developer",
+    summary:
+      "Frontend and backend for a Gqeberha maths platform where learners work through practice questions, also used as a tool in exams.",
+    briefing:
+      "Mobi Tutor, based in Gqeberha (Port Elizabeth), is a system where users complete mathematics practice questions, and it is also used as a tool in exams. I worked on both the frontend and the backend.",
+    stack: [],
+    order: 8,
+  },
+];
+
 const interests = [
   { slug: "photography", title: "Photography", attribute: "Perception", featured: true, order: 0 },
   { slug: "triathlon", title: "Triathlon", attribute: "Endurance", featured: false, order: 1 },
@@ -818,6 +894,21 @@ async function main() {
     });
   }
 
+  for (const { briefing, ...q } of avocadoQuests) {
+    await db.quest.upsert({
+      where: { slug: q.slug },
+      create: {
+        ...q,
+        briefing: paragraph(briefing),
+        kind: "CLIENT",
+        status: "DRAFT",
+        featured: false,
+        chapterId: "chapter-1",
+      },
+      update: {},
+    });
+  }
+
   for (const it of interests) {
     await db.interest.upsert({
       where: { slug: it.slug },
@@ -835,7 +926,7 @@ async function main() {
   }
 
   console.log(
-    `Seeded ${blocks.length} content blocks, ${chapters.length} chapters, ${quests.length} quests, ${interests.length} side quests.`,
+    `Seeded ${blocks.length} content blocks, ${chapters.length} chapters, ${quests.length + avocadoQuests.length} quests, ${interests.length} side quests.`,
   );
 }
 

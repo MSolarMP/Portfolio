@@ -60,6 +60,7 @@ const ADMIN_READS = new Set([
   "media.listMedia",
   "media.getMedia",
   "media.listMediaOptions",
+  "media.listVideoOptions",
   "messages.listMessages",
   "messages.countMessages",
   "messages.getMessage",

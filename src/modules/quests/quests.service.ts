@@ -13,13 +13,14 @@ import {
 import { readRichDoc } from "@/lib/rich-text";
 import { isSameSet } from "@/lib/validation/reorder";
 import { chapterExists } from "@/modules/chronicle";
-import { mediaExists, toPublicImage } from "@/modules/media";
+import { mediaExists, toPublicImage, toPublicVideo, type PublicImage } from "@/modules/media";
 import * as repo from "./quests.repository";
 import { QUEST_SECTIONS, type QuestInput } from "./quests.schema";
 
 /**
- * Quests: the case studies. A quest can link to a Chronicle chapter and show a diagram
- * from the media vault; both are checked through those modules' public APIs.
+ * Quests: the case studies. A quest can link to a Chronicle chapter and show a diagram,
+ * a short video and screenshots from the media vault; links are checked through those
+ * modules' public APIs.
  */
 
 const RESOURCE = "Quest";
@@ -43,9 +44,12 @@ export async function getQuest(id: string) {
 
 type CardRow = Awaited<ReturnType<typeof repo.findPublished>>[number];
 
-/** A quest as a card: the diagram becomes ready-to-use image URLs. */
-function toCard({ diagram, ...quest }: CardRow) {
-  return { ...quest, image: toPublicImage(diagram) };
+/** A quest as a card: its first screenshot (or else the diagram) becomes ready-to-use image URLs. */
+function toCard({ diagram, screenshots, ...quest }: CardRow) {
+  return {
+    ...quest,
+    image: toPublicImage(screenshots[0]?.media ?? null) ?? toPublicImage(diagram),
+  };
 }
 export type QuestCard = ReturnType<typeof toCard>;
 
@@ -72,7 +76,7 @@ async function findPublishedQuest(slug: string) {
   cacheTag(tags.quest(slug), tags.quests, tags.chronicle, tags.media);
   const row = await repo.findPublishedBySlug(slug);
   if (!row) return null;
-  const { diagram, chapter, ...quest } = row;
+  const { diagram, chapter, video, screenshots, ...quest } = row;
   const sections = QUEST_SECTIONS.map((s) => ({
     key: s.key,
     title: s.title,
@@ -91,6 +95,10 @@ async function findPublishedQuest(slug: string) {
     liveUrl: quest.liveUrl,
     chapter,
     diagram: toPublicImage(diagram),
+    video: toPublicVideo(video),
+    screenshots: screenshots
+      .map((s) => toPublicImage(s.media))
+      .filter((image): image is PublicImage => image !== null),
     sections,
   };
 }
@@ -116,14 +124,20 @@ export async function countQuests() {
 
 // ── Writes ───────────────────────────────────────────────────
 
-/** The linked chapter and diagram must still exist (another tab may have deleted them). */
+/** The linked chapter and media must still exist (another tab may have deleted them). */
 async function checkLinks(input: QuestInput) {
   const errors: Record<string, string> = {};
-  if (input.chapterId && !(await chapterExists(input.chapterId))) {
-    errors.chapterId = "That chapter no longer exists. Pick another.";
-  }
-  if (input.diagramId && !(await mediaExists(input.diagramId))) {
-    errors.diagramId = "That image is no longer in the vault. Pick another.";
+  const [chapterOk, diagramOk, videoOk, screenshotsOk] = await Promise.all([
+    !input.chapterId || chapterExists(input.chapterId),
+    !input.diagramId || mediaExists(input.diagramId),
+    !input.videoId || mediaExists(input.videoId, "VIDEO"),
+    Promise.all(input.screenshotIds.map((id) => mediaExists(id, "IMAGE"))),
+  ]);
+  if (!chapterOk) errors.chapterId = "That chapter no longer exists. Pick another.";
+  if (!diagramOk) errors.diagramId = "That image is no longer in the vault. Pick another.";
+  if (!videoOk) errors.videoId = "That video is no longer in the vault. Pick another.";
+  if (!screenshotsOk.every(Boolean)) {
+    errors.screenshotIds = "A screenshot is no longer in the vault. Remove it and save again.";
   }
   if (Object.keys(errors).length) throw new ValidationError(errors);
 }
@@ -134,8 +148,20 @@ function persistenceError(err: unknown): never {
       slug: "Another quest already uses this slug.",
     });
   }
-  // The chapter was deleted between the check and the write.
+  // A chapter or media file was deleted between the check and the write.
   if (err instanceof MissingReferenceError) {
+    const field = err.field ?? "";
+    if (field.includes("videoId")) {
+      throw new ValidationError({ videoId: "That video was just deleted. Pick another." });
+    }
+    if (field.includes("mediaId")) {
+      throw new ValidationError({
+        screenshotIds: "A screenshot was just deleted. Remove it and save again.",
+      });
+    }
+    if (field.includes("diagramId")) {
+      throw new ValidationError({ diagramId: "That image was just deleted. Pick another." });
+    }
     throw new ValidationError({ chapterId: "That chapter no longer exists. Pick another." });
   }
   throw err;

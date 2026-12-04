@@ -194,6 +194,18 @@ const image = {
     blurData: strOrNull,
   },
 };
+const video = {
+  type: ["object", "null"],
+  description: "A short screen recording, served as uploaded (MP4 or WebM).",
+  properties: {
+    src: str,
+    type: str,
+    width: { type: ["integer", "null"] },
+    height: { type: ["integer", "null"] },
+    alt: str,
+    caption: strOrNull,
+  },
+};
 const richDoc = {
   type: ["object", "null"],
   description: 'Tiptap JSON (`{ type: "doc", content: [...] }`), allow-listed nodes only.',
@@ -242,7 +254,7 @@ const schemas: Record<string, Schema> = {
       title: str,
       client: strOrNull,
       kind: { type: "string", enum: ["CLIENT", "PERSONAL"] },
-      rarity: { type: "string", enum: ["LEGENDARY", "EPIC"] },
+      rarity: { type: "string", enum: ["LEGENDARY", "EPIC", "RARE"] },
       summary: str,
       stack: strings,
       image,
@@ -266,6 +278,8 @@ const schemas: Record<string, Schema> = {
         properties: { numeral: str, role: str, company: str, startDate: str, endDate: strOrNull },
       },
       diagram: image,
+      video,
+      screenshots: { type: "array", items: { ...image, type: "object" } },
       sections: {
         type: "array",
         items: { type: "object", properties: { key: str, title: str, doc: richDoc } },

@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnavailableError, ValidationError } from "@/lib/errors";
-import { deleteMedia, storeDocument, uploadImage } from "./media.service";
+import {
+  deleteMedia,
+  finishVideoUpload,
+  startVideoUpload,
+  storeDocument,
+  uploadImage,
+} from "./media.service";
 
 const repo = vi.hoisted(() => ({
   create: vi.fn(async () => {}),
@@ -9,9 +15,10 @@ const repo = vi.hoisted(() => ({
       ({
         key: "m1/original.jpg",
         variants: { webp: { 640: "m1/640.webp" }, avif: { 640: "m1/640.avif" } },
-      }) as { key: string; variants: unknown } | null,
+      }) as { key: string; variants: unknown; kind?: string; state?: string } | null,
   ),
   remove: vi.fn(async () => {}),
+  markVideoReady: vi.fn(async () => true),
 }));
 const storage = vi.hoisted(() => ({
   buckets: { originals: "originals", public: "media" },
@@ -20,6 +27,14 @@ const storage = vi.hoisted(() => ({
   ),
   removeObjects: vi.fn<(bucket: string, paths: string[]) => Promise<void>>(async () => {}),
   publicUrl: vi.fn((p: string) => `https://cdn/${p}`),
+  createSignedUploadUrl: vi.fn(async (_b: string, p: string) => `https://store/sign/${p}?token=t`),
+  readObjectHead: vi.fn(
+    async () =>
+      ({ head: new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]), size: 5_000_000 }) as {
+        head: Uint8Array;
+        size: number | null;
+      } | null,
+  ),
 }));
 const process = vi.hoisted(() => {
   class ImageTooLargeError extends Error {}
@@ -27,6 +42,9 @@ const process = vi.hoisted(() => {
     ImageTooLargeError,
     MAX_PIXELS: 50_000_000,
     MAX_SIDE: 10_000,
+    // Same rule as the real one, for MP4 only.
+    sniffVideo: (head: Uint8Array) =>
+      String.fromCharCode(...head.subarray(4, 8)) === "ftyp" ? "mp4" : null,
     processImage: vi.fn(async () => ({
       format: "jpeg" as const,
       width: 1280,
@@ -141,5 +159,61 @@ describe("storeDocument", () => {
     await expect(storeDocument(Buffer.from("%PDF-"), "application/pdf")).rejects.toBeInstanceOf(
       UnavailableError,
     );
+  });
+});
+
+describe("video uploads", () => {
+  const video = { filename: "demo.mp4", type: "video/mp4" as const, size: 5_000_000, alt: null };
+  const uploading = { kind: "VIDEO", state: "UPLOADING", key: "videos/v1.mp4", variants: null };
+
+  it("saves an UPLOADING row and hands back a signed URL for the public bucket", async () => {
+    const { id, uploadUrl } = await startVideoUpload(video);
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ id, kind: "VIDEO", state: "UPLOADING", key: `videos/${id}.mp4` }),
+    );
+    expect(storage.createSignedUploadUrl).toHaveBeenCalledWith("media", `videos/${id}.mp4`);
+    expect(uploadUrl).toContain("token=");
+  });
+
+  it("removes the row again when Storage won't sign the upload", async () => {
+    storage.createSignedUploadUrl.mockRejectedValueOnce(new Error("down"));
+    await expect(startVideoUpload(video)).rejects.toBeInstanceOf(UnavailableError);
+    expect(repo.remove).toHaveBeenCalled();
+  });
+
+  it("marks a real, small enough video READY with the size Storage reports", async () => {
+    repo.findFiles.mockResolvedValueOnce(uploading);
+    await finishVideoUpload("v1", { width: 1920, height: 1080 });
+    expect(repo.markVideoReady).toHaveBeenCalledWith("v1", {
+      bytes: 5_000_000,
+      width: 1920,
+      height: 1080,
+    });
+  });
+
+  it.each([
+    ["a file that isn't a video", { head: new TextEncoder().encode("<html><script>"), size: 10 }],
+    [
+      "a file over the cap",
+      { head: new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]), size: 99e6 },
+    ],
+    ["a missing upload", null],
+  ])("deletes %s with its row and reports it on the file field", async (_, stored) => {
+    repo.findFiles.mockResolvedValue(uploading);
+    storage.readObjectHead.mockResolvedValueOnce(stored);
+    const err = await finishVideoUpload("v1", { width: null, height: null }).catch((e) => e);
+    expect(err).toBeInstanceOf(ValidationError);
+    expect(err.errors).toHaveProperty("file");
+    expect(storage.removeObjects).toHaveBeenCalledWith("media", ["videos/v1.mp4"]);
+    expect(repo.remove).toHaveBeenCalledWith("v1");
+    expect(repo.markVideoReady).not.toHaveBeenCalled();
+    repo.findFiles.mockReset();
+  });
+
+  it("deletes a video from the public bucket only (it has no private original)", async () => {
+    repo.findFiles.mockResolvedValueOnce({ ...uploading, state: "READY" });
+    await deleteMedia("v1");
+    expect(storage.removeObjects).toHaveBeenCalledTimes(1);
+    expect(storage.removeObjects).toHaveBeenCalledWith("media", ["videos/v1.mp4"]);
   });
 });

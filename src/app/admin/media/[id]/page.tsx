@@ -15,7 +15,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/admin/media/[id]">): Promise<Metadata> {
   const m = await orNull(getMedia((await params).id));
-  return { title: m ? `${m.filename} · Media vault` : "Image not found" };
+  return { title: m ? `${m.filename} · Media vault` : "File not found" };
 }
 
 export default function MediaItem({ params, searchParams }: PageProps<"/admin/media/[id]">) {
@@ -45,7 +45,16 @@ async function Item({ params, searchParams }: PageProps<"/admin/media/[id]">) {
       label: `Diagram in “${q.title}”`,
       href: `/admin/quests/${q.id}`,
     })),
+    ...m.videoOf.map((q) => ({
+      label: `Video in “${q.title}”`,
+      href: `/admin/quests/${q.id}`,
+    })),
+    ...m.screenshotOf.map(({ quest: q }) => ({
+      label: `Screenshot in “${q.title}”`,
+      href: `/admin/quests/${q.id}`,
+    })),
   ];
+  const isVideo = m.kind === "VIDEO";
 
   return (
     <>
@@ -56,15 +65,33 @@ async function Item({ params, searchParams }: PageProps<"/admin/media/[id]">) {
           title={`Delete “${m.filename}”?`}
           description={
             usedBy.length
-              ? `It's used ${usedBy.length} time${usedBy.length === 1 ? "" : "s"} (see “Used by”); those places will show no image. The original and every resized copy are deleted.`
-              : "The original and every resized copy are deleted."
+              ? `It's used ${usedBy.length} time${usedBy.length === 1 ? "" : "s"} (see “Used by”); those places will show nothing. ${isVideo ? "The video file is deleted." : "The original and every resized copy are deleted."}`
+              : isVideo
+                ? "The video file is deleted."
+                : "The original and every resized copy are deleted."
           }
-          confirmLabel="Delete image"
+          confirmLabel={isVideo ? "Delete video" : "Delete image"}
         />
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="flex flex-col gap-4">
+          {m.videoUrl && (
+            <video
+              src={m.videoUrl}
+              controls
+              preload="metadata"
+              playsInline
+              width={m.width ?? undefined}
+              height={m.height ?? undefined}
+              className="border-rule bg-aged h-auto w-full rounded border"
+            />
+          )}
+          {isVideo && m.state !== "READY" && (
+            <p className="bg-vellum border-oxblood text-oxblood rounded border px-4 py-3 font-bold">
+              This upload didn&apos;t finish. Delete it and upload the video again.
+            </p>
+          )}
           {m.previewUrl && m.width && m.height && (
             <Image
               src={m.previewUrl}
@@ -90,7 +117,8 @@ async function Item({ params, searchParams }: PageProps<"/admin/media/[id]">) {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
               <dt className="text-ink-faded">Size</dt>
               <dd className="tabular-nums">
-                {m.width}×{m.height} · {m.bytes ? formatBytes(m.bytes) : "—"}
+                {m.width && m.height ? `${m.width}×${m.height} · ` : ""}
+                {m.bytes ? formatBytes(m.bytes) : "—"}
               </dd>
               <dt className="text-ink-faded">Type</dt>
               <dd>{m.mimeType}</dd>
@@ -116,25 +144,27 @@ async function Item({ params, searchParams }: PageProps<"/admin/media/[id]">) {
             )}
           </section>
 
-          <section className="bg-vellum border-rule rounded border px-4 py-4">
-            <h2 className="label-caps mb-2">Public copies</h2>
-            <ul className="flex flex-col text-sm">
-              {m.files
-                .sort((a, b) => a.format.localeCompare(b.format) || a.width - b.width)
-                .map((f) => (
-                  <li key={f.url}>
-                    <a
-                      href={f.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-11 items-center font-mono text-xs"
-                    >
-                      {f.format.toUpperCase()} · {f.width}px ↗
-                    </a>
-                  </li>
-                ))}
-            </ul>
-          </section>
+          {!isVideo && (
+            <section className="bg-vellum border-rule rounded border px-4 py-4">
+              <h2 className="label-caps mb-2">Public copies</h2>
+              <ul className="flex flex-col text-sm">
+                {m.files
+                  .sort((a, b) => a.format.localeCompare(b.format) || a.width - b.width)
+                  .map((f) => (
+                    <li key={f.url}>
+                      <a
+                        href={f.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-11 items-center font-mono text-xs"
+                      >
+                        {f.format.toUpperCase()} · {f.width}px ↗
+                      </a>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
         </aside>
       </div>
     </>

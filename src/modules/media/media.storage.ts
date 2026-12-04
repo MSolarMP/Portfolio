@@ -64,6 +64,55 @@ export async function removeObjects(bucket: string, paths: string[]) {
   if (!res.ok) throw new Error(`Storage delete failed (${res.status}): ${await res.text()}`);
 }
 
+/**
+ * A one-time address the browser can PUT a file to directly (valid for two hours), so large
+ * files skip our server and its 4.5 MB request cap. Returns the absolute URL with its token.
+ */
+export async function createSignedUploadUrl(bucket: string, path: string) {
+  const { url, key } = config();
+  const res = await fetch(`${url}/storage/v1/object/upload/sign/${bucket}/${encodePath(path)}`, {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Signed upload URL failed (${res.status}): ${await res.text()}`);
+  const body = (await res.json()) as { url?: string };
+  if (!body.url) throw new Error("Signed upload URL missing from the Storage response.");
+  return `${url}/storage/v1${body.url}`;
+}
+
+/**
+ * The first `length` bytes of an object and its total size, or null if it doesn't exist.
+ * Used to check what the browser uploaded without downloading all of it.
+ */
+export async function readObjectHead(bucket: string, path: string, length = 64) {
+  const { url, key } = config();
+  const res = await fetch(`${url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
+    headers: { apikey: key, Range: `bytes=0-${length - 1}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (res.status === 400 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`Storage read failed (${res.status}): ${await res.text()}`);
+
+  // 206: "Content-Range: bytes 0-63/12345". A 200 (range ignored) carries Content-Length.
+  const total = Number(
+    res.headers.get("content-range")?.split("/")[1] ?? res.headers.get("content-length"),
+  );
+  const head = new Uint8Array(length);
+  let filled = 0;
+  const reader = res.body?.getReader();
+  while (reader && filled < length) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const take = value.subarray(0, length - filled);
+    head.set(take, filled);
+    filled += take.length;
+  }
+  await reader?.cancel().catch(() => {});
+  return { head: head.subarray(0, filled), size: Number.isFinite(total) ? total : null };
+}
+
 /** The public (CDN) address of a file in the public bucket. */
 export function publicUrl(path: string) {
   return `${config().url}/storage/v1/object/public/${buckets.public}/${encodePath(path)}`;

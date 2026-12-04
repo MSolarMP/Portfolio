@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { processImage, variantWidths, ImageTooLargeError } from "./media.process";
+import { processImage, sniffVideo, variantWidths, ImageTooLargeError } from "./media.process";
 
 /** A JPEG with camera EXIF and a GPS position, like a phone photo. */
 function photo(width: number, height: number) {
@@ -81,5 +81,16 @@ describe("processImage", () => {
       .png()
       .toBuffer();
     await expect(processImage(bomb)).rejects.toThrow();
+  });
+});
+
+describe("sniffVideo", () => {
+  it("recognises MP4 and WebM by their first bytes, and nothing else", () => {
+    const mp4 = new Uint8Array([0, 0, 0, 32, ...new TextEncoder().encode("ftypisom")]);
+    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]);
+    expect(sniffVideo(mp4)).toBe("mp4");
+    expect(sniffVideo(webm)).toBe("webm");
+    expect(sniffVideo(new TextEncoder().encode("<!doctype html><svg>"))).toBeNull();
+    expect(sniffVideo(new Uint8Array())).toBeNull();
   });
 });

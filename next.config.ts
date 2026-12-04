@@ -17,8 +17,10 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${turnstile}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${storageOrigin}`.trim(),
+  // Quest videos play from Storage; the admin uploads them there directly (signed URL).
+  `media-src 'self' ${storageOrigin}`.trim(),
   "font-src 'self'",
-  `connect-src 'self'${dev ? " ws:" : ""}`,
+  ["connect-src 'self'", storageOrigin, dev && "ws:"].filter(Boolean).join(" "),
   `frame-src ${turnstile}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",

@@ -6,7 +6,7 @@ import { ContentSkeleton } from "@/components/admin/content-skeleton";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { QUEST_SECTIONS } from "@/modules/quests/quests.schema";
-import { listMediaOptions } from "@/modules/media";
+import { listMediaOptions, listVideoOptions } from "@/modules/media";
 import { orNull } from "@/lib/errors";
 import { listChapterOptions } from "@/modules/chronicle";
 import { getQuest } from "@/modules/quests";
@@ -35,10 +35,11 @@ export default function EditQuest({ params, searchParams }: PageProps<"/admin/qu
 
 async function Editor({ params, searchParams }: PageProps<"/admin/quests/[id]">) {
   const [{ id }, { created }] = await Promise.all([params, searchParams]);
-  const [quest, chapters, media] = await Promise.all([
+  const [quest, chapters, media, videos] = await Promise.all([
     orNull(getQuest(id)),
     listChapterOptions(),
     listMediaOptions(),
+    listVideoOptions(),
   ]);
   if (!quest) notFound();
 
@@ -55,6 +56,8 @@ async function Editor({ params, searchParams }: PageProps<"/admin/quests/[id]">)
     liveUrl: quest.liveUrl ?? "",
     chapterId: quest.chapterId ?? "",
     diagramId: quest.diagramId ?? "",
+    videoId: quest.videoId ?? "",
+    screenshotIds: quest.screenshotIds,
     sections: Object.fromEntries(
       QUEST_SECTIONS.map((s) => [s.key, quest[s.key] ? JSON.stringify(quest[s.key]) : ""]),
     ) as Values["sections"],
@@ -71,7 +74,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/quests/[id]">)
         <DeleteButton
           action={deleteQuestAction.bind(null, quest.id)}
           title={`Delete “${quest.title}”?`}
-          description="The case study disappears from the site straight away and can't be recovered. Its diagram stays in the Media vault."
+          description="The case study disappears from the site straight away and can't be recovered. Its diagram, video and screenshots stay in the Media vault."
           confirmLabel="Delete quest"
         />
       </div>
@@ -81,6 +84,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/quests/[id]">)
         initial={initial}
         chapters={chapters}
         media={media}
+        videos={videos}
         justCreated={created === "1"}
       />
     </>

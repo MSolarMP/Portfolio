@@ -10,6 +10,9 @@ import {
 
 export const SUMMARY_MAX = 300;
 
+/** Screenshots per quest: enough to tell the story, few enough to keep the page quick. */
+export const SCREENSHOTS_MAX = 12;
+
 /**
  * The case-study sections, in reading order. Each is a rich-text (Tiptap JSON) column on `Quest`.
  * `label`/`hint` are for the admin (plain, themed name in brackets); `title` is the public
@@ -86,6 +89,13 @@ export const questSchema = z.strictObject({
   chapterId: optionalId,
   /** Media id of the architecture diagram. */
   diagramId: optionalId,
+  /** Media id of the short screen recording shown at the top of the case study. */
+  videoId: optionalId,
+  /** Media ids of the screenshots, in display order. */
+  screenshotIds: z
+    .array(z.string().trim().min(1).max(100))
+    .max(SCREENSHOTS_MAX, `Up to ${SCREENSHOTS_MAX} screenshots.`)
+    .refine((ids) => new Set(ids).size === ids.length, "Each screenshot can only be added once."),
   ...sectionFields,
   status: z.enum(["DRAFT", "PUBLISHED"], "Pick draft or published."),
   featured: z.boolean(),

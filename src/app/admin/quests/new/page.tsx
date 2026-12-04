@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ContentSkeleton } from "@/components/admin/content-skeleton";
 import { PageHeader } from "@/components/admin/page-header";
-import { listMediaOptions } from "@/modules/media";
+import { listMediaOptions, listVideoOptions } from "@/modules/media";
 import { listChapterOptions } from "@/modules/chronicle";
 import { blankValues, QuestForm } from "../quest-form";
 
@@ -24,6 +24,10 @@ export default function NewQuest() {
 }
 
 async function NewQuestForm() {
-  const [chapters, media] = await Promise.all([listChapterOptions(), listMediaOptions()]);
-  return <QuestForm initial={blankValues} chapters={chapters} media={media} />;
+  const [chapters, media, videos] = await Promise.all([
+    listChapterOptions(),
+    listMediaOptions(),
+    listVideoOptions(),
+  ]);
+  return <QuestForm initial={blankValues} chapters={chapters} media={media} videos={videos} />;
 }

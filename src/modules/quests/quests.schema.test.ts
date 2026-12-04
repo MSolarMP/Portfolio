@@ -15,6 +15,8 @@ const base: Record<string, unknown> = {
   liveUrl: "",
   chapterId: "",
   diagramId: null,
+  videoId: "",
+  screenshotIds: [],
   status: "DRAFT",
   featured: false,
 };
@@ -102,6 +104,20 @@ describe("diagramId", () => {
   it("is null when no diagram is picked and the id when one is", () => {
     expect(parse().data?.diagramId).toBeNull();
     expect(parse({ diagramId: "abc-123" }).data?.diagramId).toBe("abc-123");
+  });
+});
+
+describe("questSchema media", () => {
+  it("keeps screenshot order and turns a blank video into null", () => {
+    const r = parse({ screenshotIds: ["b", "a"] });
+    expect(r.data).toMatchObject({ videoId: null, screenshotIds: ["b", "a"] });
+  });
+
+  it("refuses the same screenshot twice and more than the cap", () => {
+    expect(parse({ screenshotIds: ["a", "a"] }).success).toBe(false);
+    expect(parse({ screenshotIds: Array.from({ length: 13 }, (_, i) => `m${i}`) }).success).toBe(
+      false,
+    );
   });
 });
 

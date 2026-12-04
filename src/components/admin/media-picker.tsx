@@ -6,10 +6,31 @@ import { useId, useRef, useState } from "react";
 import type { MediaOption } from "@/modules/media";
 import { Button } from "./button";
 
+/** A vault file's preview: the thumbnail of an image, or the first frame of a video. */
+export function MediaThumb({ option, sizes }: { option: MediaOption; sizes: string }) {
+  if (option.videoUrl) {
+    return (
+      <video
+        src={`${option.videoUrl}#t=0.1`}
+        preload="metadata"
+        muted
+        playsInline
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    );
+  }
+  if (!option.thumbUrl) return null;
+  return (
+    <Image src={option.thumbUrl} alt="" fill sizes={sizes} unoptimized className="object-cover" />
+  );
+}
+
 /**
- * Picks one image from the Media vault. Posts the chosen Media id in a hidden input
- * called `name` ("" for none). The choices open in a native <dialog> as a radio group,
- * so they work with the keyboard (arrow keys) and screen readers.
+ * Picks one image (or, with `kind="video"`, one video) from the Media vault. Posts the
+ * chosen Media id in a hidden input called `name` ("" for none). The choices open in a
+ * native <dialog> as a radio group, so they work with the keyboard (arrow keys) and
+ * screen readers.
  */
 export function MediaPicker({
   name,
@@ -19,6 +40,7 @@ export function MediaPicker({
   options,
   value,
   onChange,
+  kind = "image",
 }: {
   name: string;
   label: string;
@@ -27,6 +49,7 @@ export function MediaPicker({
   options: MediaOption[];
   value: string;
   onChange: (id: string) => void;
+  kind?: "image" | "video";
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -53,17 +76,12 @@ export function MediaPicker({
             error ? "border-oxblood" : "border-rule"
           }`}
         >
-          {current?.thumbUrl ? (
-            <Image
-              src={current.thumbUrl}
-              alt={current.alt ?? ""}
-              fill
-              sizes="192px"
-              unoptimized
-              className="object-cover"
-            />
+          {current ? (
+            <MediaThumb option={current} sizes="192px" />
           ) : (
-            <span className="text-ink-faded text-sm">{value ? "Image missing" : "No image"}</span>
+            <span className="text-ink-faded text-sm">
+              {value ? `${kind === "video" ? "Video" : "Image"} missing` : `No ${kind}`}
+            </span>
           )}
         </div>
         <div className="flex flex-col items-start gap-1">
@@ -110,7 +128,7 @@ export function MediaPicker({
           <div className="overflow-y-auto px-5 py-4">
             {options.length === 0 ? (
               <p className="text-ink-faded">
-                The vault is empty. Upload an image in the Media vault, then reopen this.
+                No {kind}s in the vault yet. Upload one in the Media vault, then reopen this.
               </p>
             ) : (
               <div
@@ -136,16 +154,7 @@ export function MediaPicker({
                       className="sr-only"
                     />
                     <span className="bg-aged relative block aspect-[4/3]">
-                      {o.thumbUrl && (
-                        <Image
-                          src={o.thumbUrl}
-                          alt=""
-                          fill
-                          sizes="150px"
-                          unoptimized
-                          className="object-cover"
-                        />
-                      )}
+                      <MediaThumb option={o} sizes="150px" />
                     </span>
                     <span className="truncate px-2 py-1.5 text-sm">{o.alt || o.filename}</span>
                   </label>
@@ -165,7 +174,7 @@ export function MediaPicker({
                 dialog.current?.close();
               }}
             >
-              Use this image
+              Use this {kind}
             </Button>
           </div>
         </div>

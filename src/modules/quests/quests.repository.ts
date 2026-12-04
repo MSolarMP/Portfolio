@@ -1,20 +1,24 @@
 import "server-only";
 import { db, jsonOrNull } from "@/db";
 import { translatePrismaError } from "@/db/prisma-errors";
-import { publicImageSelect } from "@/modules/media";
+import { publicImageSelect, publicVideoSelect } from "@/modules/media";
 import { QUEST_SECTIONS, type QuestInput, type QuestSection } from "./quests.schema";
 
 /** Quests (case studies). Prisma queries only. */
 
 const displayOrder = [{ order: "asc" as const }, { createdAt: "asc" as const }];
 
-/** JSON columns need SQL NULL; empty sections are stored as NULL. */
-function toData(input: QuestInput) {
+/** JSON columns need SQL NULL; empty sections are stored as NULL. Screenshots are a separate table. */
+function toData(quest: QuestInput) {
+  const { screenshotIds, ...input } = quest;
+  void screenshotIds; // stored in QuestScreenshot, not on the row
   const sections = Object.fromEntries(
     QUEST_SECTIONS.map((s) => [s.key, jsonOrNull(input[s.key])]),
   ) as Record<QuestSection, ReturnType<typeof jsonOrNull>>;
   return { ...input, ...sections };
 }
+
+const screenshotRows = (ids: string[]) => ids.map((mediaId, order) => ({ mediaId, order }));
 
 export function findAll() {
   return db.quest.findMany({
@@ -33,8 +37,15 @@ export function findAll() {
   });
 }
 
-export function findById(id: string) {
-  return db.quest.findUnique({ where: { id } });
+/** One quest for the editor, with its screenshot ids in order. */
+export async function findById(id: string) {
+  const row = await db.quest.findUnique({
+    where: { id },
+    include: { screenshots: { orderBy: { order: "asc" }, select: { mediaId: true } } },
+  });
+  if (!row) return null;
+  const { screenshots, ...quest } = row;
+  return { ...quest, screenshotIds: screenshots.map((s) => s.mediaId) };
 }
 
 export function findSlug(id: string) {
@@ -58,6 +69,12 @@ const publicCard = {
   summary: true,
   stack: true,
   diagram: { select: publicImageSelect },
+  // The card shows the first screenshot, or the diagram when there are none.
+  screenshots: {
+    orderBy: { order: "asc" },
+    take: 1,
+    select: { media: { select: publicImageSelect } },
+  },
 } as const;
 
 /** Published quests for the board, in display order. */
@@ -75,6 +92,10 @@ export function findPublishedBySlug(slug: string) {
     where: { slug, status: "PUBLISHED" },
     select: {
       ...publicCard,
+      screenshots: {
+        orderBy: { order: "asc" },
+        select: { media: { select: publicImageSelect } },
+      },
       role: true,
       repoUrl: true,
       liveUrl: true,
@@ -85,6 +106,7 @@ export function findPublishedBySlug(slug: string) {
       bossFight: true,
       outcome: true,
       loot: true,
+      video: { select: publicVideoSelect },
       chapter: {
         select: { numeral: true, role: true, company: true, startDate: true, endDate: true },
       },
@@ -107,17 +129,31 @@ export async function nextOrder() {
 
 export async function create(input: QuestInput, order: number) {
   try {
-    return await db.quest.create({ data: { ...toData(input), order }, select: { id: true } });
+    return await db.quest.create({
+      data: {
+        ...toData(input),
+        order,
+        screenshots: { create: screenshotRows(input.screenshotIds) },
+      },
+      select: { id: true },
+    });
   } catch (err) {
     translatePrismaError(err);
   }
 }
 
-/** Returns false when the row doesn't exist. */
+/** Replaces the fields and the screenshot list in one transaction. False when the row doesn't exist. */
 export async function update(id: string, input: QuestInput) {
   try {
-    const { count } = await db.quest.updateMany({ where: { id }, data: toData(input) });
-    return count > 0;
+    return await db.$transaction(async (tx) => {
+      const { count } = await tx.quest.updateMany({ where: { id }, data: toData(input) });
+      if (count === 0) return false;
+      await tx.questScreenshot.deleteMany({ where: { questId: id } });
+      await tx.questScreenshot.createMany({
+        data: screenshotRows(input.screenshotIds).map((r) => ({ ...r, questId: id })),
+      });
+      return true;
+    });
   } catch (err) {
     translatePrismaError(err);
   }
